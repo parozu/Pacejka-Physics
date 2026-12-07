@@ -1,0 +1,24 @@
+{
+  "name": "com.parozu.pacejkaphysics",
+  "displayName": "Pacejka Physics",
+  "version": "0.1.0",
+  "unity": "6000.3",
+  "unityRelease": "28f1",
+  "description": "Modular Pacejka Magic Formula tire physics package for Unity 6.",
+  "keywords": [
+    "pacejka",
+    "magic formula",
+    "tire",
+    "tyre",
+    "vehicle physics",
+    "motorcycle"
+  ],
+  "license": "MIT",
+  "author": {
+    "name": "parozu",
+    "url": "https://github.com/parozu"
+  },
+  "documentationUrl": "https://github.com/parozu/Pacejka-Physics#readme",
+  "changelogUrl": "https://github.com/parozu/Pacejka-Physics/blob/main/CHANGELOG.md",
+  "licensesUrl": "https://github.com/parozu/Pacejka-Physics/blob/main/LICENSE.md"
+}

@@ -1,0 +1,22 @@
+{
+  "name": "Parozu.PacejkaPhysics.Tests.EditMode",
+  "rootNamespace": "Parozu.PacejkaPhysics.Tests.EditMode",
+  "references": [
+    "Parozu.PacejkaPhysics"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

@@ -49,7 +49,11 @@ namespace Parozu.PacejkaPhysics
         /// </summary>
         public float CamberAngleRad;
 
-        /// <summary>Coeficiente de adherencia de la superficie μ (adimensional). Un valor negativo se trata como 0.</summary>
+        /// <summary>
+        /// Adherencia de la superficie (adimensional). Un valor negativo se trata como 0.
+        /// En <see cref="MagicFormula.EvaluateTire"/> es el coeficiente μ absoluto; en
+        /// <see cref="MotorcycleTireModel.EvaluateTire"/> es el factor λ<sub>μ</sub> relativo a la superficie de ensayo (1 = referencia).
+        /// </summary>
         public float SurfaceFriction;
     }
 }

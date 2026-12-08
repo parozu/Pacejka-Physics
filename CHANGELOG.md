@@ -6,6 +6,23 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ## [Sin publicar]
 
+## [0.4.0] - 2026-12-08
+
+### Añadido
+- `MotorcycleTireModel`: Fórmula Mágica de moto en deslizamiento puro con camber grande (Sharp, Evangelou y Limebeer, 2004, ec. 1–13; Pacejka, 2006, 11.E9–11.E32).
+  - `EvaluateTire(in TireInput, in MotorcycleTireCoefficients)`.
+  - `LongitudinalForcePureSlip` y `LateralForcePureSlip`, públicas para dibujar curvas.
+- `MotorcycleTireCoefficients` y `MotorcycleTirePresets` con tres juegos publicados: `Front120_70`, `Rear180_55` y `Reference160_70` (Sharp et al., 2004, tablas I y II y §4.5).
+- `MotorcycleTireAsset` (ensamblado Unity): `ScriptableObject` con menú contextual para cargar los presets.
+- `Documentation~/MotorcycleTireModel.md` con ecuaciones, fuentes y resultados de validación, y la figura `validacion_fig11_31.png`.
+- Tests: `MotorcycleTireModelTests` (signos, validación de entradas, restricciones de los coeficientes, rangos de Cossalter) y `Figure11_31ValidationTests` (13 curvas extraídas de Pacejka, 2006, Fig. 11.31).
+
+### Cambiado
+- La documentación de `TireInput.SurfaceFriction` aclara su significado en cada modelo: μ absoluto en `MagicFormula` y λμ relativo en `MotorcycleTireModel`.
+
+### Notas
+- El deslizamiento combinado usa provisionalmente la elipse de fricción. Se sustituirá por las funciones de pérdida de Sharp et al. (2004, §4.4) en la v0.6.0.
+
 ## [0.3.0] - 2026-12-08
 
 ### Añadido

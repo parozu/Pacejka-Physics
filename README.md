@@ -2,18 +2,41 @@
 
 Paquete de física de neumáticos basado en la **Fórmula Mágica de Pacejka** para Unity 6. El núcleo matemático es C# puro, sin `MonoBehaviour`, para que se pueda usar tanto en simulaciones deterministas como en entornos de entrenamiento con ML-Agents.
 
-> Estado: **v0.3.0**. El objetivo del paquete es modelar neumáticos de moto (Pacejka, 2006, cap. 11).
+> Estado: **v0.4.0**. El objetivo del paquete es modelar neumáticos de moto (Pacejka, 2006, cap. 11).
 
 ## Instalación
  
 En `Packages/manifest.json` de tu proyecto:
  
 ```json
-"com.parozu.pacejkaphysics": "https://github.com/parozu/Pacejka-Physics.git#v0.3.0"
+"com.parozu.pacejkaphysics": "https://github.com/parozu/Pacejka-Physics.git#v0.4.0"
 ```
 
 
-## Uso
+## Uso: neumático de moto (recomendado)
+
+```csharp
+using Parozu.PacejkaPhysics;
+
+MotorcycleTireCoefficients rearTire = MotorcycleTirePresets.Rear180_55;   // Sharp et al. (2004)
+
+TireInput input = new TireInput
+{
+    NormalLoadN = 1600f,
+    ForwardSpeedMps = 40f,
+    LateralSpeedMps = 0.3f,
+    WheelAngularVelocityRadPerSec = 40f / 0.32f,
+    EffectiveRadiusM = 0.32f,
+    CamberAngleRad = 0.7f,      // ≈ 40° inclinada a la derecha
+    SurfaceFriction = 1f        // λμ: 1 = superficie de ensayo
+};
+
+TireOutput output = MotorcycleTireModel.EvaluateTire(input, rearTire);
+```
+
+Ecuaciones, coeficientes y validación: [`Documentation~/MotorcycleTireModel.md`](Documentation~/MotorcycleTireModel.md).
+
+## Uso: modelo genérico B-C-D-E
 
 ```csharp
 using Parozu.PacejkaPhysics;
@@ -44,10 +67,14 @@ TireOutput output = MagicFormula.EvaluateTire(input, rearTire);
 // output.SlipAngleRad, output.IsSaturated
 ```
 
-## API pública (v0.3.0)
+## API pública (v0.4.0)
 
 | Miembro | Para qué sirve |
 |---|---|
+| `MotorcycleTireModel.EvaluateTire` | Fuerzas de un neumático de moto (deslizamiento puro con camber grande) |
+| `MotorcycleTireModel.LongitudinalForcePureSlip` / `LateralForcePureSlip` | Fx₀(κ) y Fy₀(α, γ), para dibujar curvas |
+| `MotorcycleTireCoefficients` / `MotorcycleTirePresets` | Coeficientes y juegos publicados (120/70, 180/55, 160/70) |
+| `Unity.MotorcycleTireAsset` | `ScriptableObject` con coeficientes de moto y menú para cargar presets |
 | `MagicFormula.EvaluateTire` | Calcula Fx y Fy de un neumático a partir de `TireInput` y `TireParameters` |
 | `MagicFormula.Evaluate` | Evalúa una curva de la Fórmula Mágica (útil para dibujar curvas) |
 | `MagicFormula.ComputeLongitudinalSlip` | Deslizamiento longitudinal κ |
@@ -83,6 +110,7 @@ Pacejka-Physics/
 ├── LICENSE.md
 ├── Documentation~/  Documentación técnica (Unity no la importa)
 ├── Runtime/        Parozu.PacejkaPhysics (núcleo, C# puro)
+│   ├── Motorcycle/ Modelo de neumático de moto
 │   └── Unity/      Parozu.PacejkaPhysics.Unity (integración con Unity)
 ├── Editor/         Parozu.PacejkaPhysics.Editor (herramientas de editor)
 └── Tests/
@@ -91,6 +119,8 @@ Pacejka-Physics/
 
 
 ## Referencias
+
+- Sharp, R. S., Evangelou, S. y Limebeer, D. J. N. (2004). Advances in the modelling of motorcycle dynamics. *Multibody System Dynamics*, 12(3), 251–283.
  
 - Pacejka, H. B. (2006). *Tyre and Vehicle Dynamics* (2.ª ed.). Butterworth-Heinemann.
 - Cossalter, V. (2006). *Motorcycle Dynamics* (2.ª ed.). Lulu.

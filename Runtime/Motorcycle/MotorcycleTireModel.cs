@@ -18,7 +18,7 @@ namespace Parozu.PacejkaPhysics
     /// </para>
     /// <para>
     /// Deslizamiento combinado provisional: F<sub>x0</sub> y F<sub>y0</sub> se limitan a la elipse
-    /// (F<sub>x</sub>/D<sub>x</sub>)² + (F<sub>y</sub>/D<sub>y</sub>)² ≤ 1. Se sustituirá por las funciones de pérdida del artículo (§4.4) en la v0.6.0.
+    /// (F<sub>x</sub>/D<sub>x</sub>)² + (F<sub>y</sub>/D<sub>y</sub>)² ≤ 1. Se sustituirá por las funciones de pérdida del artículo (§4.4) en la v0.8.0.
     /// </para>
     /// </remarks>
     public static class MotorcycleTireModel

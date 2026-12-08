@@ -7,6 +7,34 @@ namespace Parozu.PacejkaPhysics
     public static class MotorcycleTirePresets
     {
         /// <summary>
+        /// Geometría del delantero 120/70 ZR17.
+        /// R<sub>0</sub> = 17″/2 + 0,70·120 mm = 0,300 m (designación ISO del neumático; Cossalter, 2006, §3.4.1, ej. 6: 0,30 m).
+        /// r<sub>c</sub> = 0,06 m (Sharp et al., 2004, §4.3). k<sub>z</sub> = 130 kN/m (Sharp et al., 2004, tabla A.V; Cossalter, 2006, §5.11, ej. 18).
+        /// </summary>
+        public static MotorcycleTireGeometry Front120_70Geometry => new MotorcycleTireGeometry
+        {
+            UnloadedRadiusM = 0.300f,
+            CrownRadiusM = 0.06f,
+            RadialStiffnessNPerM = 130000f,
+            RadialDampingNsPerM = 0f,
+            RollingRadiusDeflectionGradient = 0.3f
+        };
+
+        /// <summary>
+        /// Geometría del trasero 180/55 ZR17.
+        /// R<sub>0</sub> = 17″/2 + 0,55·180 mm = 0,315 m (designación ISO del neumático; Cossalter, 2006, §3.4.1, ej. 6: 0,32 m).
+        /// r<sub>c</sub> = 0,09 m (Sharp et al., 2004, §4.3). k<sub>z</sub> = 141 kN/m (Sharp et al., 2004, tabla A.V).
+        /// </summary>
+        public static MotorcycleTireGeometry Rear180_55Geometry => new MotorcycleTireGeometry
+        {
+            UnloadedRadiusM = 0.315f,
+            CrownRadiusM = 0.09f,
+            RadialStiffnessNPerM = 141000f,
+            RadialDampingNsPerM = 0f,
+            RollingRadiusDeflectionGradient = 0.3f
+        };
+
+        /// <summary>
         /// Neumático delantero 120/70 ZR17. F<sub>z0</sub> = 1100 N.
         /// Lateral: tabla II (fila central). Longitudinal: tabla I con p<sub>Dx1</sub> y p<sub>Dx2</sub> de §4.5.
         /// </summary>

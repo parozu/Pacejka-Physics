@@ -34,7 +34,7 @@ df<sub>z</sub> = (F<sub>z</sub> − F<sub>z0</sub>) / F<sub>z0</sub>
 
 **λ<sub>μ</sub>** (`TireInput.SurfaceFriction`) escala los picos respecto a la superficie de ensayo (1 = referencia). Las rigideces K no cambian, así que B se ajusta para conservarlas.
 
-**Deslizamiento combinado (provisional hasta la v0.6.0):** F<sub>x0</sub> y F<sub>y0</sub> se limitan a la elipse (F<sub>x</sub>/D<sub>x</sub>)² + (F<sub>y</sub>/D<sub>y</sub>)² ≤ 1.
+**Deslizamiento combinado (provisional hasta la v0.8.0):** F<sub>x0</sub> y F<sub>y0</sub> se limitan a la elipse (F<sub>x</sub>/D<sub>x</sub>)² + (F<sub>y</sub>/D<sub>y</sub>)² ≤ 1.
 
 ## Juegos de coeficientes (`MotorcycleTirePresets`)
 

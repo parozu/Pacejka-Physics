@@ -6,6 +6,21 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ## [Sin publicar]
 
+## [0.5.0] - 2026-12-08
+
+### Añadido
+- `MotorcycleTireGeometry`: radio libre, radio de corona, rigidez y amortiguamiento radiales, y gradiente η del radio efectivo.
+- `MotorcycleTireContact` (núcleo): carga normal, radio efectivo de rodadura con camber y deflexión, altura del centro de la rueda y desplazamiento lateral del contacto.
+- `MotorcycleTirePresets.Front120_70Geometry` y `Rear180_55Geometry` (Sharp et al., 2004, §4.3 y tabla A.V; R0 por designación del neumático).
+- `TireContact.Solve` y `TireContactState` (ensamblado Unity): punto de contacto, centro de corona, ejes del neumático, camber y deflexión de un neumático toroidal sobre el suelo (Sharp et al., 2004, §3). Incluye `ToTireInput` y `ToWorldForce`.
+- `MotorcycleTireAsset` guarda también la geometría, y los presets la cargan.
+- `Documentation~/ContactGeometry.md`.
+- Tests `MotorcycleTireContactTests` (8) y `TireContactTests` (7).
+
+### Notas
+- Con el modelo toroidal, el momento de vuelco aparece solo al aplicar las fuerzas en el punto de contacto real; no hay que añadir M<sub>x</sub>.
+- Se renumera la hoja de ruta para que las versiones sigan el orden de publicación: el deslizamiento combinado pasa a ser la v0.8.0 (la nota de la 0.4.0 que dice "v0.6.0" se refiere a esa versión).
+
 ## [0.4.0] - 2026-12-08
 
 ### Añadido

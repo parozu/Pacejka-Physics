@@ -2,14 +2,14 @@
 
 Paquete de física de neumáticos basado en la **Fórmula Mágica de Pacejka** para Unity 6. El núcleo matemático es C# puro, sin `MonoBehaviour`, para que se pueda usar tanto en simulaciones deterministas como en entornos de entrenamiento con ML-Agents.
 
-> Estado: **v0.4.0**. El objetivo del paquete es modelar neumáticos de moto (Pacejka, 2006, cap. 11).
+> Estado: **v0.5.0**. El objetivo del paquete es modelar neumáticos de moto (Pacejka, 2006, cap. 11).
 
 ## Instalación
  
 En `Packages/manifest.json` de tu proyecto:
  
 ```json
-"com.parozu.pacejkaphysics": "https://github.com/parozu/Pacejka-Physics.git#v0.4.0"
+"com.parozu.pacejkaphysics": "https://github.com/parozu/Pacejka-Physics.git#v0.5.0"
 ```
 
 
@@ -35,6 +35,26 @@ TireOutput output = MotorcycleTireModel.EvaluateTire(input, rearTire);
 ```
 
 Ecuaciones, coeficientes y validación: [`Documentation~/MotorcycleTireModel.md`](Documentation~/MotorcycleTireModel.md).
+
+### Contacto con el suelo (Unity)
+
+```csharp
+using Parozu.PacejkaPhysics.Unity;
+
+MotorcycleTireGeometry geometry = MotorcycleTirePresets.Rear180_55Geometry;
+
+// En FixedUpdate, con un raycast hacia el suelo bajo la rueda:
+TireContactState contact = TireContact.Solve(wheelCenter, axleRight, hit.point, hit.normal, geometry);
+if (contact.IsInContact)
+{
+    float fz = MotorcycleTireContact.NormalLoad(contact.DeflectionM, deflectionRate, geometry);
+    TireInput input = contact.ToTireInput(body.GetPointVelocity(contact.CrownCenter), wheelSpin, fz, 1f);
+    TireOutput output = MotorcycleTireModel.EvaluateTire(input, rearTire);
+    body.AddForceAtPosition(contact.ToWorldForce(output, fz), contact.ContactPoint);
+}
+```
+
+Modelo toroidal, fórmulas y fuentes: [`Documentation~/ContactGeometry.md`](Documentation~/ContactGeometry.md).
 
 ## Uso: modelo genérico B-C-D-E
 
@@ -67,13 +87,15 @@ TireOutput output = MagicFormula.EvaluateTire(input, rearTire);
 // output.SlipAngleRad, output.IsSaturated
 ```
 
-## API pública (v0.4.0)
+## API pública (v0.5.0)
 
 | Miembro | Para qué sirve |
 |---|---|
 | `MotorcycleTireModel.EvaluateTire` | Fuerzas de un neumático de moto (deslizamiento puro con camber grande) |
 | `MotorcycleTireModel.LongitudinalForcePureSlip` / `LateralForcePureSlip` | Fx₀(κ) y Fy₀(α, γ), para dibujar curvas |
 | `MotorcycleTireCoefficients` / `MotorcycleTirePresets` | Coeficientes y juegos publicados (120/70, 180/55, 160/70) |
+| `MotorcycleTireGeometry` / `MotorcycleTireContact` | Geometría toroidal: carga normal, radio efectivo, altura y desplazamiento del contacto |
+| `Unity.TireContact` / `Unity.TireContactState` | Contacto del neumático con el suelo en coordenadas de Unity |
 | `Unity.MotorcycleTireAsset` | `ScriptableObject` con coeficientes de moto y menú para cargar presets |
 | `MagicFormula.EvaluateTire` | Calcula Fx y Fy de un neumático a partir de `TireInput` y `TireParameters` |
 | `MagicFormula.Evaluate` | Evalúa una curva de la Fórmula Mágica (útil para dibujar curvas) |

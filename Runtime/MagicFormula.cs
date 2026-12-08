@@ -2,336 +2,210 @@ using System;
 
 namespace Parozu.PacejkaPhysics
 {
-    [Serializable]
-    public struct PacejkaCurveParams
-    {
-        public float B; // Rigidez
-        public float C; // Forma
-        public float D; // Valor pico (Coeficiente Pico)
-        public float E; // Curvatura
-        public float Sh; //Desplazamiento Horizontal
-        public float Sv; // Desplazamiento Vertical
-    }
-
-    [Serializable]
-    public struct CamberInfluenceParams
-    {
-        public float ShiftHorizontalPerRad; // S_hy_gamma: desplaza el angulo efectivo segun inclinacion/caida (rad)
-        public float ShiftVerticalPerRad; // S_vy_gamma: empuje lateral (camber thrust) normalizado por Fz (1/rad)
-        public float BaseShiftHorizontal; // S_hy0
-        public float BaseShiftVertical; // S_vy0 (normalizado por Fz)
-    }
-
-    [Serializable]
-    public struct LoadSensitivityParams
-    {
-        public float NominalLoadFz; // F_z0 (N): carga nominal de referencia
-        public float LoadFactorSlope; // p_d: variacion no lineal del pico con respecto a dfz (suele ser <= 0)
-    }
-
-    public struct TireForceResult
-    {
-        public float LongitudinalFx; // Fuerza longitudinal final (N)
-        public float LateralFy; // Fuerza lateral final (N)
-    }
-
-    public struct WheelSample2D
-    {
-        public float NormalLoadFz; // Carga normal Fz en la rueda (N)
-        public float ForwardSpeed; // Velocidad longitudinal en el suelo (m/s)
-        public float LateralSpeed; // Velocidad lateral en el suelo (m/s)
-        public float WheelAngularVel; // Velocidad angular de la rueda (rad/s)
-        public float WheelRadius; // Radio efectivo de la rueda (m)
-        public float CamberAngleRad; // Angulo de inclinacion/caida gamma (rad)
-        public float SurfaceFriction; // Multiplicador de adherencia mu de la superficie/compuesto
-    }
-
-    public struct TrikeWheelLayout
-    {
-        public float OffsetXFromCom; // Distancia longitudinal al centro de masas (+ delante, - detras) (m)
-        public float OffsetYFromCom; // Distancia lateral al centro de masas (+ izquierda, - derecha) (m)
-    }
-
+    /// <summary>
+    /// Modelo de neumático basado en la Fórmula Mágica de Pacejka.
+    /// Todas las funciones son puras y deterministas: no guardan estado y no reservan memoria.
+    /// </summary>
     public static class MagicFormula
     {
-        #region Calculos Generales
-        // Evalua la Formula Magica para una entrada
-        public static float Evaluate(float x, in PacejkaCurveParams p)
+        /// <summary>
+        /// Velocidad mínima (m/s) usada como denominador de κ y α para evitar divisiones por cero
+        /// cerca del reposo.
+        /// </summary>
+        public const float DefaultMinSpeedMps = 0.5f;
+
+        const float Epsilon = 1e-5f;
+
+        #region API pública
+
+        /// <summary>
+        /// Calcula las fuerzas de un neumático a partir del estado de la rueda y sus parámetros.
+        /// </summary>
+        /// <param name="input">Estado de la rueda en este paso de simulación.</param>
+        /// <param name="parameters">Parámetros del neumático.</param>
+        /// <returns>
+        /// Fuerzas Fx y Fy limitadas por la elipse de fricción, junto con κ y α calculados.
+        /// Si <see cref="TireInput.EffectiveRadiusM"/> ≤ 0 devuelve todo a 0.
+        /// Si <see cref="TireInput.NormalLoadN"/> ≤ 0 (rueda en el aire) devuelve las fuerzas a 0
+        /// pero mantiene κ y α para telemetría.
+        /// </returns>
+        /// <remarks>
+        /// Pasos: (1) κ y α; (2) fuerza pico μ·Fz·(1 + p_D·dfz); (3) Fx = MF(κ) y Fy = MF(α) con camber;
+        /// (4) limitación por la elipse (Fx/Fx,max)² + (Fy/Fy,max)² ≤ 1, con
+        /// Fx,max = pico·Longitudinal.D y Fy,max = pico·Lateral.D.
+        /// </remarks>
+        public static TireOutput EvaluateTire(in TireInput input, in TireParameters parameters)
         {
-            float xSh = x + p.Sh;
-            float bx = p.B * xSh;
-            float atanBx = MathF.Atan(bx);
+            if (input.EffectiveRadiusM <= 0f)
+            {
+                return default;
+            }
 
-            float inner = bx - p.E * (bx - atanBx);
-            float y = p.D * MathF.Sin(p.C * MathF.Atan(inner));
+            float kappa = ComputeLongitudinalSlip(input.WheelAngularVelocityRadPerSec, input.EffectiveRadiusM, input.ForwardSpeedMps);
+            float alpha = ComputeSlipAngleRad(input.LateralSpeedMps, input.ForwardSpeedMps);
 
-            return y + p.Sv;
+            if (input.NormalLoadN <= 0f)
+            {
+                return new TireOutput(0f, 0f, kappa, alpha, false);
+            }
+
+            float peak = ComputePeakForce(input.NormalLoadN, input.SurfaceFriction, parameters.LoadSensitivity);
+            float maxFx = peak * MathF.Max(0f, parameters.Longitudinal.D);
+            float maxFy = peak * MathF.Max(0f, parameters.Lateral.D);
+
+            var longitudinalCurve = parameters.Longitudinal;
+            longitudinalCurve.D = maxFx;
+
+            var lateralCurve = parameters.Lateral;
+            lateralCurve.D = maxFy;
+
+            float fx = Evaluate(kappa, longitudinalCurve);
+            float fy = EvaluateLateralWithCamber(alpha, input.CamberAngleRad, input.NormalLoadN, lateralCurve, parameters.Camber);
+
+            ClampToFrictionEllipse(ref fx, ref fy, maxFx, maxFy, out bool saturated);
+
+            return new TireOutput(fx, fy, kappa, alpha, saturated);
         }
 
-        // Calcula el slip longitudinal κ (kappa)
-        public static float ComputeLongitudinalSlip(float wheelAngularSpeedRadPerSec, float wheelRadius, float forwardSpeed, float minSpeed = 0.5f)
+        /// <summary>
+        /// Evalúa la Fórmula Mágica: y = D·sin(C·atan(B·x' − E·(B·x' − atan(B·x')))) + Sv, con x' = x + Sh.
+        /// </summary>
+        /// <param name="x">Entrada: κ (adimensional) para Fx o α (rad) para Fy.</param>
+        /// <param name="curve">Coeficientes de la curva. Aquí D está en las unidades de la salida.</param>
+        /// <returns>Salida y, en las unidades de <see cref="PacejkaCurveParams.D"/>.</returns>
+        /// <remarks>Pacejka (2006), §4.3.1.</remarks>
+        public static float Evaluate(float x, in PacejkaCurveParams curve)
         {
-            float wheelLinearSpeed = wheelAngularSpeedRadPerSec * wheelRadius;
-            float denom = MathF.Max(MathF.Abs(forwardSpeed), minSpeed);
-            return (wheelLinearSpeed - forwardSpeed) / denom;
+            float bx = curve.B * (x + curve.Sh);
+            float inner = bx - curve.E * (bx - MathF.Atan(bx));
+            return curve.D * MathF.Sin(curve.C * MathF.Atan(inner)) + curve.Sv;
         }
 
-        // Calcula el angulo de deriva α (alpha) en radianes
-        public static float ComputeSlipAngleRad(float lateralSpeed, float forwardSpeed, float minSpeed = 0.5f)
+        /// <summary>
+        /// Calcula el deslizamiento longitudinal κ = (ω·Re − Vx) / max(|Vx|, <see cref="DefaultMinSpeedMps"/>).
+        /// </summary>
+        /// <param name="wheelAngularVelocityRadPerSec">Velocidad angular de la rueda ω (rad/s).</param>
+        /// <param name="effectiveRadiusM">Radio efectivo de rodadura Re (m).</param>
+        /// <param name="forwardSpeedMps">Velocidad de avance Vx (m/s).</param>
+        /// <returns>κ (adimensional). Positivo al traccionar, negativo al frenar.</returns>
+        /// <remarks>Pacejka (2006), §2.2.</remarks>
+        public static float ComputeLongitudinalSlip(float wheelAngularVelocityRadPerSec, float effectiveRadiusM, float forwardSpeedMps)
         {
-            float denom = MathF.Max(MathF.Abs(forwardSpeed), minSpeed);
-            return -MathF.Atan2(lateralSpeed, denom);
+            return ComputeLongitudinalSlip(wheelAngularVelocityRadPerSec, effectiveRadiusM, forwardSpeedMps, DefaultMinSpeedMps);
         }
 
-        // Calcula el pico de fuerza D escalado por carga normal Fz, adherencia mu y no linealidad de carga
-        public static float ComputeLoadScaledPeak(float normalLoadFz, float surfaceFriction, in LoadSensitivityParams loadParams)
+        /// <summary>
+        /// Calcula el deslizamiento longitudinal κ = (ω·Re − Vx) / max(|Vx|, <paramref name="minSpeedMps"/>).
+        /// </summary>
+        /// <param name="wheelAngularVelocityRadPerSec">Velocidad angular de la rueda ω (rad/s).</param>
+        /// <param name="effectiveRadiusM">Radio efectivo de rodadura Re (m).</param>
+        /// <param name="forwardSpeedMps">Velocidad de avance Vx (m/s).</param>
+        /// <param name="minSpeedMps">Velocidad mínima del denominador (m/s). Valores &lt; 1e-3 se elevan a 1e-3.</param>
+        /// <returns>κ (adimensional). Positivo al traccionar, negativo al frenar.</returns>
+        public static float ComputeLongitudinalSlip(float wheelAngularVelocityRadPerSec, float effectiveRadiusM, float forwardSpeedMps, float minSpeedMps)
         {
-            float fz = MathF.Max(0f, normalLoadFz);
+            float wheelLinearSpeed = wheelAngularVelocityRadPerSec * effectiveRadiusM;
+            float denominator = MathF.Max(MathF.Abs(forwardSpeedMps), MathF.Max(1e-3f, minSpeedMps));
+            return (wheelLinearSpeed - forwardSpeedMps) / denominator;
+        }
+
+        /// <summary>
+        /// Calcula el ángulo de deriva α = −atan(Vy / max(|Vx|, <see cref="DefaultMinSpeedMps"/>)).
+        /// </summary>
+        /// <param name="lateralSpeedMps">Velocidad lateral Vy (m/s).</param>
+        /// <param name="forwardSpeedMps">Velocidad de avance Vx (m/s).</param>
+        /// <returns>α (rad).</returns>
+        /// <remarks>Pacejka (2006), §2.2. Convención de signos provisional hasta la v0.3.0.</remarks>
+        public static float ComputeSlipAngleRad(float lateralSpeedMps, float forwardSpeedMps)
+        {
+            return ComputeSlipAngleRad(lateralSpeedMps, forwardSpeedMps, DefaultMinSpeedMps);
+        }
+
+        /// <summary>
+        /// Calcula el ángulo de deriva α = −atan(Vy / max(|Vx|, <paramref name="minSpeedMps"/>)).
+        /// </summary>
+        /// <param name="lateralSpeedMps">Velocidad lateral Vy (m/s).</param>
+        /// <param name="forwardSpeedMps">Velocidad de avance Vx (m/s).</param>
+        /// <param name="minSpeedMps">Velocidad mínima del denominador (m/s). Valores &lt; 1e-3 se elevan a 1e-3.</param>
+        /// <returns>α (rad).</returns>
+        public static float ComputeSlipAngleRad(float lateralSpeedMps, float forwardSpeedMps, float minSpeedMps)
+        {
+            float denominator = MathF.Max(MathF.Abs(forwardSpeedMps), MathF.Max(1e-3f, minSpeedMps));
+            return -MathF.Atan2(lateralSpeedMps, denominator);
+        }
+
+        #endregion
+
+        #region Implementación interna (visible solo para el paquete y sus tests)
+
+        /// <summary>Fuerza pico μ·Fz·(1 + p_D·dfz), limitada a un mínimo del 10 % de μ·Fz.</summary>
+        internal static float ComputePeakForce(float normalLoadN, float surfaceFriction, in LoadSensitivityParams load)
+        {
+            float fz = MathF.Max(0f, normalLoadN);
             float mu = MathF.Max(0f, surfaceFriction);
-            float fz0 = MathF.Max(1e-3f, loadParams.NominalLoadFz);
+            float fz0 = MathF.Max(1e-3f, load.NominalLoadN);
 
             float dfz = (fz - fz0) / fz0;
-            float loadMultiplier = MathF.Max(0.1f, 1f + loadParams.LoadFactorSlope * dfz);
+            float loadMultiplier = MathF.Max(0.1f, 1f + load.PeakLoadSlope * dfz);
 
             return mu * fz * loadMultiplier;
         }
 
-        // Aplica el efecto de inclinacion/caida gamma (camber) sobre una curva lateral base
-        public static float EvaluateLateralWithCamber(float slipAngleRad, float camberAngleRad, float normalLoadFz, in PacejkaCurveParams baseLateralParams, in CamberInfluenceParams camberParams)
+        /// <summary>
+        /// Fuerza lateral con el efecto del camber: desplaza Sh y añade a Sv el empuje Fz·(S_Vy0 + S_Vyγ·γ).
+        /// </summary>
+        internal static float EvaluateLateralWithCamber(float slipAngleRad, float camberAngleRad, float normalLoadN, in PacejkaCurveParams lateralCurve, in CamberInfluenceParams camber)
         {
-            float fz = MathF.Max(0f, normalLoadFz);
+            float fz = MathF.Max(0f, normalLoadN);
 
-            float sh = baseLateralParams.Sh + camberParams.BaseShiftHorizontal + camberParams.ShiftHorizontalPerRad * camberAngleRad;
-            float sv = baseLateralParams.Sv + fz * (camberParams.BaseShiftVertical + camberParams.ShiftVerticalPerRad * camberAngleRad);
+            var shifted = lateralCurve;
+            shifted.Sh = lateralCurve.Sh + camber.BaseShiftHorizontal + camber.ShiftHorizontalPerRad * camberAngleRad;
+            shifted.Sv = lateralCurve.Sv + fz * (camber.BaseShiftVertical + camber.ShiftVerticalPerRad * camberAngleRad);
 
-            var shiftedParams = new PacejkaCurveParams
-            {
-                B = baseLateralParams.B,
-                C = baseLateralParams.C,
-                D = baseLateralParams.D,
-                E = baseLateralParams.E,
-                Sh = sh,
-                Sv = sv
-            };
-
-            return Evaluate(slipAngleRad, shiftedParams);
+            return Evaluate(slipAngleRad, shifted);
         }
 
-        // Limita/combina Fx y Fy dentro de un circulo o elipse de friccion (maxForce = mu * Fz)
-        public static TireForceResult CombineForcesEllipse(float rawFx, float rawFy, float maxCombinedForce, float lateralScale = 1f)
+        /// <summary>
+        /// Limita (fx, fy) a la elipse (fx/maxFx)² + (fy/maxFy)² ≤ 1 escalando ambas componentes por igual.
+        /// Si un límite es 0, esa componente se anula y la otra se limita a su máximo.
+        /// </summary>
+        internal static void ClampToFrictionEllipse(ref float fx, ref float fy, float maxFx, float maxFy, out bool saturated)
         {
-            float limit = MathF.Max(0f, maxCombinedForce);
-            if (limit <= 1e-5f)
+            bool noFx = maxFx <= Epsilon;
+            bool noFy = maxFy <= Epsilon;
+
+            if (noFx || noFy)
             {
-                return new TireForceResult { LongitudinalFx = 0f, LateralFy = 0f };
+                saturated = (noFx && fx != 0f) || (noFy && fy != 0f);
+                fx = noFx ? 0f : Clamp(fx, maxFx, ref saturated);
+                fy = noFy ? 0f : Clamp(fy, maxFy, ref saturated);
+                return;
             }
 
-            float safeLatScale = MathF.Max(1e-4f, lateralScale);
-            float normX = rawFx / limit;
-            float normY = (rawFy / safeLatScale) / limit;
-            float magnitudeSq = normX * normX + normY * normY;
+            float nx = fx / maxFx;
+            float ny = fy / maxFy;
+            float magnitudeSq = nx * nx + ny * ny;
 
             if (magnitudeSq > 1f)
             {
                 float scale = 1f / MathF.Sqrt(magnitudeSq);
-                return new TireForceResult
-                {
-                    LongitudinalFx = rawFx * scale,
-                    LateralFy = rawFy * scale
-                };
+                fx *= scale;
+                fy *= scale;
+                saturated = true;
             }
-
-            return new TireForceResult
+            else
             {
-                LongitudinalFx = rawFx,
-                LateralFy = rawFy
-            };
-        }
-        #endregion
-
-        #region Calculo para vehiculos de 1 RUEDA
-        // Calcula la carga normal Fz en un vehiculo de una sola rueda
-        public static float ComputeOneWheelNormalLoad(float massKg, float gravity, float verticalAccel, float aeroDownforce)
-        {
-            float fz = MathF.Max(0f, massKg) * (gravity + verticalAccel) + MathF.Max(0f, aeroDownforce);
-            return MathF.Max(0f, fz);
-        }
-
-        // Evalua las fuerzas Fx y Fy para una rueda unica incluyendo inclinacion/caida
-        public static TireForceResult EvaluateOneWheelTire(in WheelSample2D wheel, in PacejkaCurveParams longitudinalParams, in PacejkaCurveParams lateralParams, in CamberInfluenceParams camberParams, in LoadSensitivityParams loadParams)
-        {
-            float peak = ComputeLoadScaledPeak(wheel.NormalLoadFz, wheel.SurfaceFriction, loadParams);
-            float kappa = ComputeLongitudinalSlip(wheel.WheelAngularVel, wheel.WheelRadius, wheel.ForwardSpeed);
-            float alpha = ComputeSlipAngleRad(wheel.LateralSpeed, wheel.ForwardSpeed);
-
-            var fxParams = longitudinalParams;
-            fxParams.D = peak * longitudinalParams.D;
-
-            var fyParams = lateralParams;
-            fyParams.D = peak * lateralParams.D;
-
-            float rawFx = Evaluate(kappa, fxParams);
-            float rawFy = EvaluateLateralWithCamber(alpha, wheel.CamberAngleRad, wheel.NormalLoadFz, fyParams, camberParams);
-
-            return CombineForcesEllipse(rawFx, rawFy, peak);
-        }
-        #endregion
-
-        #region Calculo para vehiculos de 2 RUEDAS
-        // Calcula la transferencia longitudinal de carga entre rueda delantera y trasera: ΔFz = (m * ax * h_cm) / L
-        public static void ComputeTwoWheelLoadTransfer(float totalMassKg, float gravity, float longitudinalAccelAx, float comHeightH, float wheelbaseL, float staticFrontShare, out float frontNormalLoadFz, out float rearNormalLoadFz)
-        {
-            float safeWheelbase = MathF.Max(0.1f, wheelbaseL);
-            float clampedFrontShare = Math.Clamp(staticFrontShare, 0.05f, 0.95f);
-
-            float weight = MathF.Max(0f, totalMassKg) * gravity;
-            float deltaFz = (MathF.Max(0f, totalMassKg) * longitudinalAccelAx * MathF.Max(0f, comHeightH)) / safeWheelbase;
-
-            // Al frenar (ax < 0), deltaFz es negativo -> -deltaFz suma carga delante y resta detras
-            frontNormalLoadFz = MathF.Max(0f, weight * clampedFrontShare - deltaFz);
-            rearNormalLoadFz = MathF.Max(0f, weight * (1f - clampedFrontShare) + deltaFz);
-        }
-
-        // Evalua una rueda de 2 ruedas (donde la inclinacion/camber gamma tiene peso central)
-        public static TireForceResult EvaluateTwoWheelTire(in WheelSample2D wheel, in PacejkaCurveParams longitudinalParams, in PacejkaCurveParams lateralParams, in CamberInfluenceParams camberParams, in LoadSensitivityParams loadParams)
-        {
-            float peak = ComputeLoadScaledPeak(wheel.NormalLoadFz, wheel.SurfaceFriction, loadParams);
-            float kappa = ComputeLongitudinalSlip(wheel.WheelAngularVel, wheel.WheelRadius, wheel.ForwardSpeed);
-            float alpha = ComputeSlipAngleRad(wheel.LateralSpeed, wheel.ForwardSpeed);
-
-            var fxParams = longitudinalParams;
-            fxParams.D = peak * longitudinalParams.D;
-
-            var fyParams = lateralParams;
-            fyParams.D = peak * lateralParams.D;
-
-            float rawFx = Evaluate(kappa, fxParams);
-            float rawFy = EvaluateLateralWithCamber(alpha, wheel.CamberAngleRad, wheel.NormalLoadFz, fyParams, camberParams);
-
-            return CombineForcesEllipse(rawFx, rawFy, peak);
-        }
-        #endregion
-
-        #region Calculo para vehiculos de 3 RUEDAS
-        // Estima la carga normal Fz para cada una de las 3 ruedas segun su posicion (x, y) y aceleraciones (ax, ay)
-        public static void ComputeThreeWheelNormalLoads(float totalMassKg, float gravity, float longitudinalAccelAx, float lateralAccelAy, float comHeightH, in TrikeWheelLayout wheel0, in TrikeWheelLayout wheel1, in TrikeWheelLayout wheel2, out float fz0, out float fz1, out float fz2)
-        {
-            // Aproximacion por reparto ponderado de momentos respecto al centro de masas (x_i, y_i)
-            float m = MathF.Max(0f, totalMassKg);
-            float h = MathF.Max(0f, comHeightH);
-            float baseWeight = m * gravity;
-
-            float[] wx = { wheel0.OffsetXFromCom, wheel1.OffsetXFromCom, wheel2.OffsetXFromCom };
-            float[] wy = { wheel0.OffsetYFromCom, wheel1.OffsetYFromCom, wheel2.OffsetYFromCom };
-
-            // Pesos base inversamente proporcionales a la distancia en X/Y (aproximacion estable para 3 apoyos)
-            float[] rawShares = new float[3];
-            float sumShares = 0f;
-
-            for (int i = 0; i < 3; i++)
-            {
-                float xTerm = MathF.Max(0.1f, MathF.Abs(wx[i]));
-                float yTerm = MathF.Max(0.1f, MathF.Abs(wy[i]));
-                rawShares[i] = 1f / (xTerm + yTerm);
-                sumShares += rawShares[i];
+                saturated = false;
             }
-
-            float[] fz = new float[3];
-            float totalFz = 0f;
-
-            for (int i = 0; i < 3; i++)
-            {
-                float share = rawShares[i] / sumShares;
-                // Transferencia longitudinal por ax y lateral por ay
-                float longTransfer = -(m * longitudinalAccelAx * h) * (wx[i] / MathF.Max(0.25f, MathF.Abs(wx[i]) + 0.5f)) * share;
-                float latTransfer = -(m * lateralAccelAy * h) * (wy[i] / MathF.Max(0.25f, MathF.Abs(wy[i]) + 0.5f)) * share;
-
-                fz[i] = MathF.Max(0f, baseWeight * share + longTransfer + latTransfer);
-                totalFz += fz[i];
-            }
-
-            // Reajusta ligeramente si alguna rueda se descargo por completo para conservar la suma total de carga vertical
-            if (totalFz > 1e-4f && MathF.Abs(totalFz - baseWeight) > 1e-3f)
-            {
-                float correction = baseWeight / totalFz;
-                fz[0] *= correction;
-                fz[1] *= correction;
-                fz[2] *= correction;
-            }
-
-            fz0 = fz[0];
-            fz1 = fz[1];
-            fz2 = fz[2];
         }
 
-        // Evalua una rueda de 3 ruedas (admite camber tanto en modelos inclinables como en caida fija)
-        public static TireForceResult EvaluateThreeWheelTire(in WheelSample2D wheel, in PacejkaCurveParams longitudinalParams, in PacejkaCurveParams lateralParams, in CamberInfluenceParams camberParams, in LoadSensitivityParams loadParams)
+        static float Clamp(float value, float max, ref bool saturated)
         {
-            float peak = ComputeLoadScaledPeak(wheel.NormalLoadFz, wheel.SurfaceFriction, loadParams);
-            float kappa = ComputeLongitudinalSlip(wheel.WheelAngularVel, wheel.WheelRadius, wheel.ForwardSpeed);
-            float alpha = ComputeSlipAngleRad(wheel.LateralSpeed, wheel.ForwardSpeed);
-
-            var fxParams = longitudinalParams;
-            fxParams.D = peak * longitudinalParams.D;
-
-            var fyParams = lateralParams;
-            fyParams.D = peak * lateralParams.D;
-
-            float rawFx = Evaluate(kappa, fxParams);
-            float rawFy = EvaluateLateralWithCamber(alpha, wheel.CamberAngleRad, wheel.NormalLoadFz, fyParams, camberParams);
-
-            return CombineForcesEllipse(rawFx, rawFy, peak);
-        }
-        #endregion
-
-        #region Calculo para vehiculos de 4 RUEDAS o mas
-        // Calcula transferencia longitudinal y lateral por eje (delantero/trasero e izquierda/derecha)
-        public static void ComputeFourWheelAxleLoads(float totalMassKg, float gravity, float longitudinalAccelAx, float lateralAccelAy, float comHeightH, float wheelbaseL, float frontTrackWidthTf, float rearTrackWidthTr, float staticFrontShare, float frontRollStiffnessShare, out float frontLeftFz, out float frontRightFz, out float rearLeftFz, out float rearRightFz)
-        {
-            float m = MathF.Max(0f, totalMassKg);
-            float h = MathF.Max(0f, comHeightH);
-            float l = MathF.Max(0.1f, wheelbaseL);
-            float tf = MathF.Max(0.1f, frontTrackWidthTf);
-            float tr = MathF.Max(0.1f, rearTrackWidthTr);
-            float frontShare = Math.Clamp(staticFrontShare, 0.05f, 0.95f);
-            float rollShare = Math.Clamp(frontRollStiffnessShare, 0f, 1f);
-
-            float weight = m * gravity;
-            float deltaLong = (m * longitudinalAccelAx * h) / l;
-
-            float frontAxleFz = MathF.Max(0f, weight * frontShare - deltaLong);
-            float rearAxleFz = MathF.Max(0f, weight * (1f - frontShare) + deltaLong);
-
-            // Transferencia lateral total y reparto entre eje delantero y trasero
-            float totalLatTransfer = (m * lateralAccelAy * h);
-            float deltaLatFront = (totalLatTransfer * rollShare) / tf;
-            float deltaLatRear = (totalLatTransfer * (1f - rollShare)) / tr;
-
-            // Convencion: ay > 0 hacia izquierda -> descarga izquierda (-), carga derecha (+)
-            frontLeftFz = MathF.Max(0f, 0.5f * frontAxleFz - deltaLatFront);
-            frontRightFz = MathF.Max(0f, 0.5f * frontAxleFz + deltaLatFront);
-            rearLeftFz = MathF.Max(0f, 0.5f * rearAxleFz - deltaLatRear);
-            rearRightFz = MathF.Max(0f, 0.5f * rearAxleFz + deltaLatRear);
+            if (value > max) { saturated = true; return max; }
+            if (value < -max) { saturated = true; return -max; }
+            return value;
         }
 
-        // Evalua una rueda de un vehiculo de 4 o mas ruedas (priorizando deriva alpha y caida/camber de rueda)
-        public static TireForceResult EvaluateMultiWheelTire(in WheelSample2D wheel, in PacejkaCurveParams longitudinalParams, in PacejkaCurveParams lateralParams, in CamberInfluenceParams camberParams, in LoadSensitivityParams loadParams)
-        {
-            float peak = ComputeLoadScaledPeak(wheel.NormalLoadFz, wheel.SurfaceFriction, loadParams);
-            float kappa = ComputeLongitudinalSlip(wheel.WheelAngularVel, wheel.WheelRadius, wheel.ForwardSpeed);
-            float alpha = ComputeSlipAngleRad(wheel.LateralSpeed, wheel.ForwardSpeed);
-
-            var fxParams = longitudinalParams;
-            fxParams.D = peak * longitudinalParams.D;
-
-            var fyParams = lateralParams;
-            fyParams.D = peak * lateralParams.D;
-
-            float rawFx = Evaluate(kappa, fxParams);
-            float rawFy = EvaluateLateralWithCamber(alpha, wheel.CamberAngleRad, wheel.NormalLoadFz, fyParams, camberParams);
-
-            return CombineForcesEllipse(rawFx, rawFy, peak);
-        }
         #endregion
     }
 }

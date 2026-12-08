@@ -6,6 +6,19 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ## [Sin publicar]
 
+## [0.3.0] - 2026-12-08
+
+### Añadido
+- Convención de ejes y signos "SAE adaptada" de Pacejka (2006), Apéndice 1, documentada en `Documentation~/Conventions.md` y en la documentación XML de `TireInput`, `TireOutput` y `MagicFormula`.
+- `TireVector`: vector en ejes del neumático (x delante, y derecha, z abajo).
+- Ensamblado `Parozu.PacejkaPhysics.Unity` (depende de `UnityEngine`):
+  - `TireAxes`: conversión de vectores normales y angulares entre ejes Unity y ejes del neumático.
+  - `TireParametersAsset`: `ScriptableObject` para guardar juegos de parámetros con su fuente (menú *Create → Pacejka Physics → Tire Parameters*).
+- Tests de convención de signos (`SignConventionTests`) y de conversión de ejes (`TireAxesTests`).
+
+### Cambiado
+- La convención de signos deja de ser provisional. El comportamiento numérico no cambia: el código de la v0.2.0 ya cumplía la convención del libro.
+
 ## [0.2.0] - 2026-12-08
 
 ### Añadido

@@ -6,6 +6,10 @@ namespace Parozu.PacejkaPhysics
     /// Modelo de neumático basado en la Fórmula Mágica de Pacejka.
     /// Todas las funciones son puras y deterministas: no guardan estado y no reservan memoria.
     /// </summary>
+    /// <remarks>
+    /// Convención de ejes y signos: "SAE adaptada" de Pacejka (2006), Apéndice 1
+    /// (x delante, y derecha, z abajo). Ver <see cref="TireInput"/> y <see cref="TireOutput"/>.
+    /// </remarks>
     public static class MagicFormula
     {
         /// <summary>
@@ -88,7 +92,7 @@ namespace Parozu.PacejkaPhysics
         /// <param name="effectiveRadiusM">Radio efectivo de rodadura Re (m).</param>
         /// <param name="forwardSpeedMps">Velocidad de avance Vx (m/s).</param>
         /// <returns>κ (adimensional). Positivo al traccionar, negativo al frenar.</returns>
-        /// <remarks>Pacejka (2006), §2.2.</remarks>
+        /// <remarks>Pacejka (2006), §2.2, ec. 2.5. Con la rueda bloqueada (ω = 0), κ = −1.</remarks>
         public static float ComputeLongitudinalSlip(float wheelAngularVelocityRadPerSec, float effectiveRadiusM, float forwardSpeedMps)
         {
             return ComputeLongitudinalSlip(wheelAngularVelocityRadPerSec, effectiveRadiusM, forwardSpeedMps, DefaultMinSpeedMps);
@@ -115,7 +119,7 @@ namespace Parozu.PacejkaPhysics
         /// <param name="lateralSpeedMps">Velocidad lateral Vy (m/s).</param>
         /// <param name="forwardSpeedMps">Velocidad de avance Vx (m/s).</param>
         /// <returns>α (rad).</returns>
-        /// <remarks>Pacejka (2006), §2.2. Convención de signos provisional hasta la v0.3.0.</remarks>
+        /// <remarks>Pacejka (2006), §2.2, ec. 2.10 (convención "SAE adaptada"): Vy &gt; 0 hacia la derecha da α &lt; 0.</remarks>
         public static float ComputeSlipAngleRad(float lateralSpeedMps, float forwardSpeedMps)
         {
             return ComputeSlipAngleRad(lateralSpeedMps, forwardSpeedMps, DefaultMinSpeedMps);

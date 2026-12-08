@@ -1,0 +1,16 @@
+{
+    "name": "Parozu.PacejkaPhysics.Unity",
+    "rootNamespace": "Parozu.PacejkaPhysics.Unity",
+    "references": [
+        "Parozu.PacejkaPhysics"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

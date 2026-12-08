@@ -2,7 +2,8 @@
   "name": "Parozu.PacejkaPhysics.Tests.EditMode",
   "rootNamespace": "Parozu.PacejkaPhysics.Tests.EditMode",
   "references": [
-    "Parozu.PacejkaPhysics"
+    "Parozu.PacejkaPhysics",
+    "Parozu.PacejkaPhysics.Unity"
   ],
   "includePlatforms": [
     "Editor"

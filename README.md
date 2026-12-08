@@ -2,14 +2,14 @@
 
 Paquete de física de neumáticos basado en la **Fórmula Mágica de Pacejka** para Unity 6. El núcleo matemático es C# puro, sin `MonoBehaviour`, para que se pueda usar tanto en simulaciones deterministas como en entornos de entrenamiento con ML-Agents.
 
-> Estado: **v0.2.0**. El objetivo del paquete es modelar neumáticos de moto (Pacejka, 2006, cap. 11).
+> Estado: **v0.3.0**. El objetivo del paquete es modelar neumáticos de moto (Pacejka, 2006, cap. 11).
 
 ## Instalación
  
 En `Packages/manifest.json` de tu proyecto:
  
 ```json
-"com.parozu.pacejkaphysics": "https://github.com/parozu/Pacejka-Physics.git#v0.2.0"
+"com.parozu.pacejkaphysics": "https://github.com/parozu/Pacejka-Physics.git#v0.3.0"
 ```
 
 
@@ -44,7 +44,7 @@ TireOutput output = MagicFormula.EvaluateTire(input, rearTire);
 // output.SlipAngleRad, output.IsSaturated
 ```
 
-## API pública (v0.2.0)
+## API pública (v0.3.0)
 
 | Miembro | Para qué sirve |
 |---|---|
@@ -55,6 +55,17 @@ TireOutput output = MagicFormula.EvaluateTire(input, rearTire);
 | `MagicFormula.DefaultMinSpeedMps` | Velocidad mínima usada en κ y α cerca del reposo |
 | `TireInput` / `TireOutput` / `TireParameters` | Entrada, salida y parámetros de un neumático |
 | `PacejkaCurveParams`, `CamberInfluenceParams`, `LoadSensitivityParams` | Bloques de parámetros |
+| `TireVector` | Vector en ejes del neumático (x delante, y derecha, z abajo) |
+| `Unity.TireAxes` | Conversión entre ejes Unity y ejes del neumático |
+| `Unity.TireParametersAsset` | `ScriptableObject` con un juego de parámetros y su fuente |
+
+### Convención de ejes y signos
+"SAE adaptada" de Pacejka (2006), Apéndice 1: **x delante, y derecha, z abajo**.
+- κ > 0 al traccionar, < 0 al frenar, −1 con la rueda bloqueada.
+- Derrape a la derecha (Vy > 0) ⇒ α < 0 ⇒ Fy < 0 (la fuerza se opone al derrape).
+- Inclinación a la derecha ⇒ γ > 0 ⇒ empuje lateral hacia la derecha.
+
+Detalle completo y relación con los ejes de Unity en [`Documentation~/Conventions.md`](Documentation~/Conventions.md).
 
 ### Reglas de validación
 - `NormalLoadN ≤ 0`: rueda en el aire. Fuerzas a 0; κ y α se calculan igualmente.
@@ -70,7 +81,9 @@ Pacejka-Physics/
 ├── README.md
 ├── CHANGELOG.md
 ├── LICENSE.md
-├── Runtime/        Parozu.PacejkaPhysics (núcleo)
+├── Documentation~/  Documentación técnica (Unity no la importa)
+├── Runtime/        Parozu.PacejkaPhysics (núcleo, C# puro)
+│   └── Unity/      Parozu.PacejkaPhysics.Unity (integración con Unity)
 ├── Editor/         Parozu.PacejkaPhysics.Editor (herramientas de editor)
 └── Tests/
     └── EditMode/   Parozu.PacejkaPhysics.Tests.EditMode

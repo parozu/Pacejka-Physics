@@ -2,14 +2,14 @@
 
 Paquete de física de neumáticos basado en la **Fórmula Mágica de Pacejka** para Unity 6. El núcleo matemático es C# puro, sin `MonoBehaviour`, para que se pueda usar tanto en simulaciones deterministas como en entornos de entrenamiento con ML-Agents.
 
-> Estado: **v0.5.0**. El objetivo del paquete es modelar neumáticos de moto (Pacejka, 2006, cap. 11).
+> Estado: **v0.5.1**. El objetivo del paquete es modelar neumáticos de moto (Pacejka, 2006, cap. 11).
 
 ## Instalación
  
 En `Packages/manifest.json` de tu proyecto:
  
 ```json
-"com.parozu.pacejkaphysics": "https://github.com/parozu/Pacejka-Physics.git#v0.5.0"
+"com.parozu.pacejkaphysics": "https://github.com/parozu/Pacejka-Physics.git#v0.5.1"
 ```
 
 
@@ -87,7 +87,7 @@ TireOutput output = MagicFormula.EvaluateTire(input, rearTire);
 // output.SlipAngleRad, output.IsSaturated
 ```
 
-## API pública (v0.5.0)
+## API pública (v0.5.1)
 
 | Miembro | Para qué sirve |
 |---|---|
@@ -120,7 +120,7 @@ Detalle completo y relación con los ejes de Unity en [`Documentation~/Conventio
 - `NormalLoadN ≤ 0`: rueda en el aire. Fuerzas a 0; κ y α se calculan igualmente.
 - `EffectiveRadiusM ≤ 0`: entrada inválida. Todo a 0.
 - `SurfaceFriction < 0`: se trata como 0.
-- Velocidad de avance cercana a 0: κ y α usan `DefaultMinSpeedMps` como denominador.
+- Velocidad de avance cercana a 0: κ y α usan `DefaultMinSpeedMps` (2 m/s) como denominador, por estabilidad numérica.
 
 ## Estructura
  

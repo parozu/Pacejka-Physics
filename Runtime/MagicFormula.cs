@@ -14,9 +14,16 @@ namespace Parozu.PacejkaPhysics
     {
         /// <summary>
         /// Velocidad mínima (m/s) usada como denominador de κ y α para evitar divisiones por cero
-        /// cerca del reposo.
+        /// y para que la simulación sea estable cerca del reposo.
         /// </summary>
-        public const float DefaultMinSpeedMps = 0.5f;
+        /// <remarks>
+        /// Con integración explícita del vehículo, la rigidez del neumático frente a la velocidad, K/V<sub>min</sub>,
+        /// debe cumplir aproximadamente Δt·ΣK/(V<sub>min</sub>·m<sub>ef</sub>) &lt; 1. Para una moto de 240 kg a 500 Hz
+        /// (ΣK ≈ 62 kN, m<sub>ef</sub> ≈ 93 kg contando el cabeceo) hace falta V<sub>min</sub> &gt; 1,3 m/s; se usa 2 m/s.
+        /// Es un tratamiento provisional: el comportamiento a baja velocidad con longitudes de relajación
+        /// (Pacejka, 2006, §8.6) llegará en la v0.7.0.
+        /// </remarks>
+        public const float DefaultMinSpeedMps = 2f;
 
         const float Epsilon = 1e-5f;
 

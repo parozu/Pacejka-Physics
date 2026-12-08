@@ -6,6 +6,11 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ## [Sin publicar]
 
+## [0.5.1] - 2026-12-08
+
+### Corregido
+- `MagicFormula.DefaultMinSpeedMps` pasa de 0,5 a 2 m/s. Con 0,5 m/s, una moto simulada a 500 Hz se volvía inestable cerca del reposo: las fuerzas longitudinales oscilaban de signo en cada paso. Criterio de estabilidad documentado en la constante. Afecta a `MagicFormula` y `MotorcycleTireModel`; por encima de 2 m/s los resultados no cambian.
+
 ## [0.5.0] - 2026-12-08
 
 ### Añadido

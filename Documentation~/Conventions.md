@@ -29,7 +29,12 @@ El sistema es dextrógiro (mano derecha). Las rotaciones positivas siguen la reg
 | Ángulo de deriva α | tan α = −Vy / Vx | Vy > 0 (derrape a la derecha) ⇒ α < 0 | §2.2, ec. 2.10 |
 | Camber γ | Ángulo entre el plano de la rueda y la normal al suelo | > 0 con la parte superior inclinada a la derecha | §11.2.2, ec. 11.14 |
 
-En el código, Vx y Vy usan `max(|Vx|, DefaultMinSpeedMps)` como denominador para evitar divisiones por cero cerca del reposo.
+En el modelo estacionario, κ y α usan `max(|Vx|, DefaultMinSpeedMps)` como denominador para evitar divisiones por cero cerca del reposo. Con relajación (v0.7.0), α se sustituye por el ángulo transitorio α′ y no necesita velocidad mínima; κ la sigue usando.
+
+| Estado | Definición | Signo | Referencia |
+|---|---|---|---|
+| Deflexión lateral v<sub>α</sub> | Desplazamiento del punto de contacto respecto a la llanta | > 0 con el contacto a la derecha de la llanta; F<sub>y</sub> ≈ C<sub>Fy</sub>·v<sub>α</sub> en reposo | §7.2.1, ec. 7.5 y 7.7 |
+| Deriva transitoria α′ | tan α′ = v<sub>α</sub>/σ<sub>α</sub> | Mismo signo que α en régimen estacionario | §7.2.1, ec. 7.14 |
 
 ## Fuerzas de salida
 

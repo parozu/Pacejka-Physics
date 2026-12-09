@@ -1,7 +1,7 @@
 namespace Parozu.PacejkaPhysics
 {
     /// <summary>
-    /// Resultado de <see cref="MagicFormula.EvaluateTire"/> y <see cref="MotorcycleTireModel.EvaluateTire"/>.
+    /// Resultado de <see cref="MagicFormula.EvaluateTire"/> y <see cref="MotorcycleTireModel"/>.
     /// Es inmutable: una vez calculado no se puede modificar.
     /// </summary>
     /// <remarks>
@@ -22,7 +22,10 @@ namespace Parozu.PacejkaPhysics
         /// </summary>
         public readonly float LongitudinalSlip;
 
-        /// <summary>Ángulo de deriva α, con tan α = −Vy / Vx (rad) (Pacejka, 2006, ec. 2.10).</summary>
+        /// <summary>
+        /// Ángulo de deriva α, con tan α = −Vy / Vx (rad) (Pacejka, 2006, ec. 2.10). Con relajación es el ángulo transitorio α′
+        /// con el que se han calculado F<sub>y</sub> y M<sub>z</sub> (ver <see cref="TireRelaxationState"/>).
+        /// </summary>
         public readonly float SlipAngleRad;
 
         /// <summary>

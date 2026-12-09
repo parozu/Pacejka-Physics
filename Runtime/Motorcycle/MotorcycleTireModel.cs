@@ -4,7 +4,7 @@ namespace Parozu.PacejkaPhysics
 {
     /// <summary>
     /// Fórmula Mágica para neumáticos de moto: fuerzas, momento autoalineante y resistencia a la rodadura en
-    /// deslizamiento puro con camber grande. Funciones puras y deterministas.
+    /// deslizamiento puro con camber grande, con relajación lateral opcional. Funciones puras y deterministas.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -52,8 +52,62 @@ namespace Parozu.PacejkaPhysics
                 return default;
             }
 
-            float kappa = MagicFormula.ComputeLongitudinalSlip(input.WheelAngularVelocityRadPerSec, input.EffectiveRadiusM, input.ForwardSpeedMps);
             float alpha = MagicFormula.ComputeSlipAngleRad(input.LateralSpeedMps, input.ForwardSpeedMps);
+            return Evaluate(input, coefficients, alpha);
+        }
+
+        /// <summary>
+        /// Calcula fuerzas y momentos con relajación lateral: avanza el estado de la rueda un paso
+        /// (<see cref="MotorcycleTireRelaxation.Step"/>) y evalúa la Fórmula Mágica con el ángulo de deriva transitorio α′.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Pacejka (2006), §7.2.2, ec. 7.21–7.24: F<sub>y</sub> y M<sub>z</sub> se calculan con α′ y el camber actual
+        /// (sin retraso, Sharp et al., 2004, §4.8). F<sub>x</sub> y M<sub>y</sub> no cambian. La deriva ya no necesita velocidad mínima;
+        /// κ sigue usando <see cref="MagicFormula.DefaultMinSpeedMps"/>.
+        /// </para>
+        /// <para>
+        /// <see cref="TireOutput.SlipAngleRad"/> devuelve α′. Llama a este método una sola vez por rueda y paso de física.
+        /// Sin datos de relajación (<see cref="MotorcycleTireCoefficients.CarcassCompliance0"/> = 0) equivale a
+        /// <see cref="EvaluateTire(in TireInput, in MotorcycleTireCoefficients)"/>.
+        /// </para>
+        /// </remarks>
+        /// <param name="input">Estado de la rueda en este paso.</param>
+        /// <param name="coefficients">Coeficientes del neumático.</param>
+        /// <param name="relaxation">Estado de relajación de esta rueda; se actualiza.</param>
+        /// <param name="deltaTimeS">Paso de tiempo (s), normalmente <c>Time.fixedDeltaTime</c>.</param>
+        public static TireOutput EvaluateTire(in TireInput input, in MotorcycleTireCoefficients coefficients, ref TireRelaxationState relaxation, float deltaTimeS)
+        {
+            if (input.EffectiveRadiusM <= 0f)
+            {
+                return default;
+            }
+
+            float alpha = MotorcycleTireRelaxation.Step(ref relaxation, input, coefficients, deltaTimeS);
+            return Evaluate(input, coefficients, alpha);
+        }
+
+        /// <summary>
+        /// Rigidez de deriva K<sub>yα</sub> (N/rad), ec. (10): p<sub>Ky1</sub>·F<sub>z0</sub>·sin[p<sub>Ky2</sub>·atan{F<sub>z</sub>/((p<sub>Ky3</sub> + p<sub>Ky4</sub>·γ²)·F<sub>z0</sub>)}]/(1 + p<sub>Ky5</sub>·γ²).
+        /// </summary>
+        /// <param name="normalLoadN">F<sub>z</sub> (N). Si es ≤ 0 devuelve 0.</param>
+        /// <param name="camberAngleRad">γ (rad).</param>
+        /// <param name="c">Coeficientes del neumático.</param>
+        public static float CorneringStiffness(float normalLoadN, float camberAngleRad, in MotorcycleTireCoefficients c)
+        {
+            if (normalLoadN <= 0f)
+            {
+                return 0f;
+            }
+
+            float g2 = camberAngleRad * camberAngleRad;
+            float fz0 = MathF.Max(Epsilon, c.NominalLoadN);
+            return c.PKy1 * fz0 * MathF.Sin(c.PKy2 * MathF.Atan(normalLoadN / ((c.PKy3 + c.PKy4 * g2) * fz0))) / (1f + c.PKy5 * g2);
+        }
+
+        static TireOutput Evaluate(in TireInput input, in MotorcycleTireCoefficients coefficients, float alpha)
+        {
+            float kappa = MagicFormula.ComputeLongitudinalSlip(input.WheelAngularVelocityRadPerSec, input.EffectiveRadiusM, input.ForwardSpeedMps);
 
             float fz = input.NormalLoadN;
             float lambdaMu = MathF.Max(0f, input.SurfaceFriction);
@@ -119,14 +173,12 @@ namespace Parozu.PacejkaPhysics
 
             float fz = normalLoadN;
             float g = camberAngleRad;
-            float g2 = g * g;
             float dfz = NormalizedLoadIncrement(fz, c);
-            float fz0 = MathF.Max(Epsilon, c.NominalLoadN);
 
             float dy = LateralPeak(fz, g, frictionScale, c);
             float ey = MathF.Min(LateralCurvature(slipAngleRad, g, c), 1f);
 
-            float kya = c.PKy1 * fz0 * MathF.Sin(c.PKy2 * MathF.Atan(fz / ((c.PKy3 + c.PKy4 * g2) * fz0))) / (1f + c.PKy5 * g2);
+            float kya = CorneringStiffness(fz, g, c);
             float by = kya / MathF.Max(Epsilon, c.Cy * dy);
 
             float kyg = (c.PKy6 + c.PKy7 * dfz) * fz;
@@ -241,10 +293,8 @@ namespace Parozu.PacejkaPhysics
         static void LateralShape(float camberAngleRad, float normalLoadN, float frictionScale, in MotorcycleTireCoefficients c,
             out float by, out float cy)
         {
-            float g2 = camberAngleRad * camberAngleRad;
-            float fz0 = MathF.Max(Epsilon, c.NominalLoadN);
             float dy = LateralPeak(normalLoadN, camberAngleRad, frictionScale, c);
-            float kya = c.PKy1 * fz0 * MathF.Sin(c.PKy2 * MathF.Atan(normalLoadN / ((c.PKy3 + c.PKy4 * g2) * fz0))) / (1f + c.PKy5 * g2);
+            float kya = CorneringStiffness(normalLoadN, camberAngleRad, c);
             cy = c.Cy;
             by = kya / MathF.Max(Epsilon, cy * dy);
         }

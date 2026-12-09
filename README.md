@@ -36,6 +36,16 @@ TireOutput output = MotorcycleTireModel.EvaluateTire(input, rearTire);
 // output.RollingResistanceMomentNm: resistencia a la rodadura, se suma a la ecuación de giro de la rueda
 ```
 
+Con relajación lateral (v0.7.0), cada rueda guarda su estado y lo avanza una vez por paso de física:
+
+```csharp
+TireRelaxationState rearRelaxation;   // campo de la rueda; empieza sin deflexión
+
+// En FixedUpdate:
+TireOutput output = MotorcycleTireModel.EvaluateTire(input, rearTire, ref rearRelaxation, Time.fixedDeltaTime);
+// output.SlipAngleRad es la deriva transitoria α′; rearRelaxation.LateralDeflectionM, la deflexión de la carcasa
+```
+
 Ecuaciones, coeficientes y validación: [`Documentation~/MotorcycleTireModel.md`](Documentation~/MotorcycleTireModel.md).
 
 ### Contacto con el suelo (Unity)
@@ -51,7 +61,7 @@ if (contact.IsInContact)
 {
     float fz = MotorcycleTireContact.NormalLoad(contact.DeflectionM, deflectionRate, geometry);
     TireInput input = contact.ToTireInput(body.GetPointVelocity(contact.CrownCenter), wheelSpin, fz, 1f);
-    TireOutput output = MotorcycleTireModel.EvaluateTire(input, rearTire);
+    TireOutput output = MotorcycleTireModel.EvaluateTire(input, rearTire, ref rearRelaxation, Time.fixedDeltaTime);
     body.AddForceAtPosition(contact.ToWorldForce(output, fz), contact.ContactPoint);
     body.AddTorque(contact.ToWorldAligningMoment(output));
     // Giro de la rueda: I·dΩ/dt = T_motor − T_freno − Fx·Re + output.RollingResistanceMomentNm
@@ -91,11 +101,14 @@ TireOutput output = MagicFormula.EvaluateTire(input, rearTire);
 // output.SlipAngleRad, output.IsSaturated
 ```
 
-## API pública (v0.6.0)
+## API pública (v0.7.0)
 
 | Miembro | Para qué sirve |
 |---|---|
-| `MotorcycleTireModel.EvaluateTire` | Fuerzas y momentos de un neumático de moto (deslizamiento puro con camber grande) |
+| `MotorcycleTireModel.EvaluateTire` | Fuerzas y momentos de un neumático de moto (deslizamiento puro con camber grande); con `ref TireRelaxationState`, con relajación lateral |
+| `MotorcycleTireModel.CorneringStiffness` | Rigidez de deriva K<sub>yα</sub>(F<sub>z</sub>, γ) |
+| `TireRelaxationState` | Estado de relajación de una rueda: deflexión lateral de la carcasa y α′ |
+| `MotorcycleTireRelaxation` | Longitud de relajación σ(F<sub>z</sub>, γ, V), rigidez lateral de la carcasa, amortiguamiento de baja velocidad y paso del estado |
 | `MotorcycleTireModel.LongitudinalForcePureSlip` / `LateralForcePureSlip` | Fx₀(κ) y Fy₀(α, γ), para dibujar curvas |
 | `MotorcycleTireModel.AligningMomentPureSlip` | Momento autoalineante Mz₀(α, γ) |
 | `MotorcycleTireModel.RollingResistanceCoefficient` / `RollingResistanceMoment` | Resistencia a la rodadura f<sub>r</sub>(V) y M<sub>y</sub> |
@@ -128,7 +141,7 @@ Detalle completo y relación con los ejes de Unity en [`Documentation~/Conventio
 - `NormalLoadN ≤ 0`: rueda en el aire. Fuerzas y momentos a 0; κ y α se calculan igualmente.
 - `EffectiveRadiusM ≤ 0`: entrada inválida. Todo a 0.
 - `SurfaceFriction < 0`: se trata como 0.
-- Velocidad de avance cercana a 0: κ y α usan `DefaultMinSpeedMps` (2 m/s) como denominador, por estabilidad numérica.
+- Velocidad de avance cercana a 0: κ usa `DefaultMinSpeedMps` (2 m/s) como denominador, por estabilidad numérica. α también en el modelo estacionario; con relajación no hace falta y el neumático parado se comporta como un muelle lateral.
 
 ## Estructura
  

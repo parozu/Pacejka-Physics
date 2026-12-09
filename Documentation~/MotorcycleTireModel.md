@@ -6,6 +6,7 @@
 - **Formulación de referencia:** Pacejka, H. B. (2006). *Tyre and Vehicle Dynamics* (2.ª ed.). §11.6.1, ec. 11.E9–11.E32.
 - **Datos de validación:** Pacejka (2006), Fig. 11.31 y 11.32 (págs. 584–585): neumático 160/70 ZR17 medido en el Delft Tyre Test Trailer. Sharp et al. (2004), Figs. 9–11.
 - **Resistencia a la rodadura:** forma de Pacejka (2006), ec. 9.231, ajustada a la fórmula de Cooper que recoge Cossalter, V. (2006). *Motorcycle Dynamics* (2.ª ed.), §2.3.
+- **Relajación lateral:** longitudes de Sharp et al. (2004), §4.8, con el modelo de un punto de contacto de Pacejka (2006), §7.2.1–7.2.2, y su tratamiento de baja velocidad (ec. 7.25, 7.26, §8.6 y tabla 8.4). Rangos de comprobación: Cossalter (2006), §2.5.7 y §2.8.
 
 El artículo usa la formulación de Pacejka §11.6.1 **sin desplazamientos** (S<sub>Hx</sub>, S<sub>Vx</sub>, S<sub>Hy</sub> = 0) para representar un neumático simétrico izquierda/derecha.
 
@@ -152,3 +153,69 @@ Los coeficientes de los presets se ajustaron por mínimos cuadrados a la fórmul
 Por encima de 165 km/h el modelo extrapola. La fórmula de Cooper tiene otra rama para alta velocidad, pero es discontinua en 165 km/h y la forma de Pacejka no puede seguir las dos a la vez: un ajuste a todo el rango 0–360 km/h deja errores del 21 % en ambos tramos. Las dos fórmulas son de neumáticos de calle de los años 90 y dan valores muy altos a velocidades de MotoGP. Conviene revisarlas si aparecen datos de neumáticos de competición.
 
 El 160/70 no tiene datos de resistencia a la rodadura (q<sub>sy</sub> = 0).
+
+## Relajación lateral (v0.7.0)
+
+La fuerza lateral y el momento por deriva no aparecen al instante: la carcasa tiene que deformarse, y eso pide rodar una distancia del orden de la longitud de relajación σ. Sharp et al. (2004, §4.8) consideran imprescindible incluirla para reproducir los modos de alta frecuencia (wobble). Se activa con la sobrecarga `EvaluateTire(input, coeficientes, ref estado, Δt)`; la sobrecarga sin estado sigue siendo el modelo estacionario.
+
+### Modelo
+
+Modelo de un punto de contacto de Pacejka (2006), §7.2.1–7.2.2 (Fig. 7.1). El punto de contacto está unido a la llanta por un muelle lateral C<sub>Fy</sub>. Su deflexión v<sub>α</sub> (`TireRelaxationState.LateralDeflectionM`) cumple
+
+- dv<sub>α</sub>/dt + |V<sub>x</sub>|·v<sub>α</sub>/σ<sub>α</sub> = −V<sub>sy</sub> (ec. 7.7)
+- tan α′ = v<sub>α</sub>/σ<sub>α</sub> (ec. 7.14), y F<sub>y</sub> = F<sub>y</sub>(α′, γ, F<sub>z</sub>), M<sub>z</sub> = M<sub>z</sub>(α′, γ, F<sub>z</sub>) con la Fórmula Mágica (ec. 7.21–7.24, modelo semi-no lineal)
+
+Longitud de relajación de Sharp et al. (2004), §4.8, ajustada a medidas del 120/70 y el 180/55:
+
+- σ<sub>f</sub> = K<sub>yα</sub>·(8,633·10⁻⁶ + 3,725·10⁻⁸·V + 8,389·10⁻¹⁰·V²)
+- σ<sub>r</sub> = K<sub>yα</sub>·(9,694·10⁻⁶ − 1,333·10⁻⁸·V + 1,898·10⁻⁹·V²)
+
+con K<sub>yα</sub>(F<sub>z</sub>, γ) de la ec. (10) del artículo (`MotorcycleTireModel.CorneringStiffness`). Como σ<sub>α</sub> = C<sub>Fα</sub>/C<sub>Fy</sub> (Pacejka, ec. 7.6), el paréntesis es la flexibilidad lateral 1/C<sub>Fy</sub>; en el código son `CarcassCompliance0/1/2`.
+
+Decisiones:
+
+- **Solo se retrasa la deriva.** El camber actúa sin retraso, como en Sharp et al. (§4.8: el camber genera fuerza geométricamente; la deriva, deformando la carcasa). Cossalter (§2.5.7) cita ensayos con relajación de camber casi nula. Pacejka (ec. 7.11) la retrasa con la misma σ; no se ha seguido.
+- **El estado es la deflexión, no α′.** Pacejka (§7.2.2) lo recomienda: con F<sub>z</sub> variable, la fuerza sale de la deformación real. Con σ constante es idéntico a la forma σ·β̇₁/V + β₁ = β de Sharp.
+- **Solo relajación lateral.** El deslizamiento longitudinal sigue sin retraso: no hay datos de C<sub>Fx</sub> para neumáticos de moto.
+
+### Integración
+
+Con V<sub>x</sub>, V<sub>sy</sub> y σ constantes durante el paso, la ec. 7.7 tiene solución exacta:
+
+v<sub>α</sub>(t+Δt) = v<sub>α</sub>·e<sup>−kΔt</sup> − V<sub>sy</sub>·(1 − e<sup>−kΔt</sup>)/k,  k = |V<sub>x</sub>|/σ<sub>α</sub>
+
+Es estable con cualquier Δt y con V<sub>x</sub> = 0 se reduce a v<sub>α</sub> − V<sub>sy</sub>·Δt. El estado se avanza antes de evaluar las fuerzas, así que con la moto parada el muelle de la carcasa y la masa forman un integrador simpléctico (no gana ni pierde energía).
+
+### Baja velocidad
+
+Con la moto parada la ec. 7.7 integra V<sub>sy</sub> y el neumático es un muelle lateral de rigidez C<sub>Fy0</sub> = 1/a<sub>0</sub>: 116 kN/m delante y 103 kN/m detrás, dentro de los 100–250 kN/m de Cossalter (§2.8). Ya no hace falta la velocidad mínima de 2 m/s para α (κ la sigue usando). Por debajo de V<sub>low</sub> = 2,5 m/s (Pacejka, §8.6) se añaden:
+
+- **Limitador** (ec. 7.25): si |tan α′| > A·α<sub>sl</sub>, con α<sub>sl</sub> = 3D<sub>y</sub>/K<sub>yα</sub> y A = 1, y la deflexión sigue creciendo, se congela.
+- **Amortiguamiento** de Besselink (ec. 7.26 aplicada a la deriva): tan α′ = v<sub>α</sub>/σ<sub>α</sub> − (k<sub>V,low</sub>/K<sub>yα</sub>)·V<sub>sy</sub>, con k<sub>V,low</sub> = ½·k<sub>V,low0</sub>·(1 + cos(π|V<sub>x</sub>|/V<sub>low</sub>)) (ec. 8.128). Sin él, la oscilación con la moto parada no se amortigua, como observa Pacejka (§7.2.2). No hay medidas para neumáticos de moto; k<sub>V,low0</sub> mantiene la constante de tiempo de la tabla 8.4, k<sub>V,low0</sub>/C<sub>F</sub> = 770/300 000 = 2,57 ms: 297 N·s/m delante y 265 N·s/m detrás.
+
+σ se limita inferiormente a σ<sub>min</sub> = 0,02 m (tabla 8.4) para cargas muy bajas. Sin carga, la deflexión vuelve a 0.
+
+### Validación
+
+![Validación de la relajación](validacion_relajacion.png)
+
+Datos generados con el C# del paquete:
+
+| Comprobación | Referencia | Resultado |
+|---|---|---|
+| Escalón de deriva, Δt = 1, 5 y 20 ms | Solución exacta de la ec. 7.7 | Error < 10⁻³ en α′/α con los tres pasos |
+| Fuerza tras rodar σ | 63 % del valor estacionario (Cossalter §2.5.7) | 63,2 % |
+| Deriva sinusoidal 3 y 10 Hz a 30 m/s | Retraso de primer orden: \|H\| = 1/√(1+(ωσ/V)²), fase −atan(ωσ/V) | \|H\| ±0,5 %, fase ±0,3° |
+| σ a 20–250 km/h y cargas nominales | 0,12–0,45 m (Cossalter §2.5.7) | 0,16–0,38 m |
+| Rigidez lateral parado | 100–250 kN/m (Cossalter §2.8) | 116 / 103 kN/m |
+| Parado, 1 mm de desplazamiento | F<sub>y</sub> = C<sub>Fy</sub>·v | ±3 % |
+| Masa de 125 kg sobre el neumático parado | ω = √(C<sub>Fy</sub>/m), ζ = k<sub>V,low0</sub>/(2√(C<sub>Fy</sub>m)) | ω ±0,1 %, ζ ±0,2 % (tests: ±1 % y ±3 %); sin amortiguamiento no decae |
+| Escalón de camber | Sin retraso (Sharp §4.8) | F<sub>y</sub> y M<sub>z</sub> estacionarios en el primer paso |
+| Condiciones constantes | Modelo estacionario | F<sub>y</sub>, M<sub>z</sub> ±0,1 % |
+
+Limitaciones:
+
+- Por encima de 250 km/h el ajuste cuadrático de Sharp extrapola: a 360 km/h da σ = 0,38 m delante y 0,59 m detrás.
+- σ es la longitud lineal. El modelo totalmente no lineal (§7.2.3), en que σ baja con el deslizamiento, y la parte sin retraso de M<sub>z</sub> (§7.2.4) quedan fuera.
+- El estado debe avanzar una vez por rueda y paso de física: llamar dos veces a `EvaluateTire` con el mismo estado lo avanza dos veces.
+

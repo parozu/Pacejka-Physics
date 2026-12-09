@@ -15,6 +15,13 @@ namespace Parozu.PacejkaPhysics
     /// Por encima de 165 km/h es extrapolación y da más resistencia que la rama de alta velocidad de Cooper
     /// (+17 % a 300 km/h, +54 % a 360 km/h).
     /// </para>
+    /// <para>
+    /// Relajación lateral: ajuste cuadrático en velocidad de Sharp et al. (2004), §4.8, para los mismos 120/70 y 180/55:
+    /// σ = K<sub>yα</sub>·(a<sub>0</sub> + a<sub>1</sub>·V + a<sub>2</sub>·V²). Amortiguamiento de baja velocidad
+    /// k<sub>V,low0</sub> = τ·C<sub>Fy0</sub> con la constante de tiempo de la carcasa τ = k<sub>V,low0</sub>/C<sub>Fx</sub> = 770/300 000 =
+    /// 2,57 ms de Pacejka (2006), tabla 8.4 (C<sub>Fx</sub> = B<sub>x</sub>·C<sub>x</sub>·D<sub>x</sub>/σ<sub>κ</sub>) y C<sub>Fy0</sub> = 1/a<sub>0</sub>:
+    /// 297 N·s/m delante y 265 N·s/m detrás.
+    /// </para>
     /// </remarks>
     public static class MotorcycleTirePresets
     {
@@ -65,7 +72,9 @@ namespace Parozu.PacejkaPhysics
             QCz1 = 1.0917f, QBz1 = 10.486f, QBz2 = -0.001154f, QBz5 = -0.68973f, QBz6 = 1.0411f, QBz9 = 27.445f, QBz10 = -1.0792f,
             QDz1 = 0.19796f, QDz2 = 0.06563f, QDz3 = 0.2199f, QDz4 = 0.21866f, QDz8 = 0.3682f, QDz9 = 0.1218f, QDz10 = 0.25439f, QDz11 = -0.17873f,
             QEz1 = -0.91586f, QEz2 = 0.11625f, QEz5 = 1.4387f, QHz3 = -0.003789f, QHz4 = -0.01557f,
-            QSy1 = 0.01708f, QSy3 = 0.00500f, QSy4 = 2.268e-4f, ReferenceSpeedMps = 16.7f
+            QSy1 = 0.01708f, QSy3 = 0.00500f, QSy4 = 2.268e-4f, ReferenceSpeedMps = 16.7f,
+            CarcassCompliance0 = 8.633e-6f, CarcassCompliance1 = 3.725e-8f, CarcassCompliance2 = 8.389e-10f,
+            LowSpeedDampingNsPerM = 297f
         };
 
         /// <summary>
@@ -87,7 +96,9 @@ namespace Parozu.PacejkaPhysics
             QCz1 = 1.3153f, QBz1 = 10.041f, QBz2 = -1.61e-8f, QBz5 = -0.76784f, QBz6 = 0.73422f, QBz9 = 16.39f, QBz10 = -0.35549f,
             QDz1 = 0.26331f, QDz2 = 0.030987f, QDz3 = -0.62013f, QDz4 = 0.98524f, QDz8 = 0.50453f, QDz9 = 0.36312f, QDz10 = -0.19168f, QDz11 = -0.40709f,
             QEz1 = -0.19924f, QEz2 = -0.017638f, QEz5 = 3.6511f, QHz3 = -0.028448f, QHz4 = -0.009862f,
-            QSy1 = 0.01769f, QSy3 = 0.00536f, QSy4 = 2.430e-4f, ReferenceSpeedMps = 16.7f
+            QSy1 = 0.01769f, QSy3 = 0.00536f, QSy4 = 2.430e-4f, ReferenceSpeedMps = 16.7f,
+            CarcassCompliance0 = 9.694e-6f, CarcassCompliance1 = -1.333e-8f, CarcassCompliance2 = 1.898e-9f,
+            LowSpeedDampingNsPerM = 265f
         };
 
         /// <summary>
@@ -97,7 +108,8 @@ namespace Parozu.PacejkaPhysics
         /// <remarks>
         /// <b>Momento autoalineante válido solo hasta ≈ 2,3 kN.</b> Con los q<sub>Ez</sub> publicados, E<sub>t</sub> = −3,92 + 10,81·df<sub>z</sub>
         /// supera 1 a partir de F<sub>z</sub> ≈ 2,3 kN, incumpliendo la restricción del propio artículo, y la curva a 3 kN no
-        /// se parece a la de su Fig. 9. Probable errata de la tabla III. Sin datos de resistencia a la rodadura (q<sub>sy</sub> = 0).
+        /// se parece a la de su Fig. 9. Probable errata de la tabla III. Sin datos de resistencia a la rodadura (q<sub>sy</sub> = 0)
+        /// ni de relajación (a<sub>0</sub> = 0): con estado de relajación usa la deriva estacionaria.
         /// </remarks>
         public static MotorcycleTireCoefficients Reference160_70 => new MotorcycleTireCoefficients
         {
@@ -114,7 +126,9 @@ namespace Parozu.PacejkaPhysics
             QCz1 = 1.3115f, QBz1 = 10.354f, QBz2 = 4.3004f, QBz5 = -0.34033f, QBz6 = -0.13202f, QBz9 = 10.118f, QBz10 = -1.0508f,
             QDz1 = 0.20059f, QDz2 = 0.05282f, QDz3 = -0.21116f, QDz4 = -0.15941f, QDz8 = 0.30941f, QDz9 = 0f, QDz10 = 0.10037f, QDz11 = 0f,
             QEz1 = -3.9247f, QEz2 = 10.809f, QEz5 = 0.9836f, QHz3 = -0.04908f, QHz4 = 0f,
-            QSy1 = 0f, QSy3 = 0f, QSy4 = 0f, ReferenceSpeedMps = 16.7f
+            QSy1 = 0f, QSy3 = 0f, QSy4 = 0f, ReferenceSpeedMps = 16.7f,
+            CarcassCompliance0 = 0f, CarcassCompliance1 = 0f, CarcassCompliance2 = 0f,
+            LowSpeedDampingNsPerM = 0f
         };
     }
 }

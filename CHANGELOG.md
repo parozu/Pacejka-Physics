@@ -6,6 +6,25 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ## [Sin publicar]
 
+## [0.7.0] - 2026-12-09
+
+### Añadido
+- Relajación lateral del neumático con el modelo de un punto de contacto de Pacejka (2006), §7.2.1–7.2.2: `TireRelaxationState` y `MotorcycleTireRelaxation`. La deflexión lateral de la carcasa se integra con la solución exacta de la ec. 7.7, estable con cualquier paso de tiempo.
+- `MotorcycleTireModel.EvaluateTire(input, coeficientes, ref estado, Δt)`: F<sub>y</sub> y M<sub>z</sub> con el ángulo de deriva transitorio α′; el camber actúa sin retraso (Sharp et al., 2004, §4.8).
+- Longitud de relajación dependiente de carga, camber y velocidad de Sharp et al. (2004), §4.8: `MotorcycleTireRelaxation.LateralRelaxationLength` y `LateralCarcassStiffness`.
+- Baja velocidad sin velocidad mínima para α: limitador de la deflexión (Pacejka, ec. 7.25) y amortiguamiento de Besselink que se desvanece hasta 2,5 m/s (ec. 7.26 y 8.128). Con la moto parada el neumático es un muelle lateral de 116 kN/m delante y 103 kN/m detrás.
+- `MotorcycleTireModel.CorneringStiffness` (K<sub>yα</sub>, ec. 10) público.
+- `MotorcycleTireCoefficients`: `CarcassCompliance0/1/2` y `LowSpeedDampingNsPerM`, con valores en los presets 120/70 y 180/55.
+- `MotorcycleTireAsset` avisa si faltan los datos de relajación.
+- Tests `MotorcycleTireRelaxationTests` (19).
+- Documentación de la relajación y su validación en `MotorcycleTireModel.md`, con la figura `validacion_relajacion.png`.
+
+### Notas
+- **Migración:** los `MotorcycleTireAsset` creados antes de esta versión tienen los coeficientes de relajación a 0 y usan la deriva estacionaria. Vuelve a cargar su preset desde el menú contextual del asset.
+- La sobrecarga sin estado de `EvaluateTire` no cambia. `TireOutput.SlipAngleRad` devuelve α′ cuando se usa la relajación.
+- El 160/70 (`Reference160_70`) no tiene datos de relajación.
+- k<sub>V,low0</sub> no se ha medido para neumáticos de moto: conserva la constante de tiempo de la tabla 8.4 de Pacejka (2,57 ms).
+
 ## [0.6.0] - 2026-12-09
 
 ### Añadido

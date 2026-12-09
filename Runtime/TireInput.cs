@@ -52,7 +52,7 @@ namespace Parozu.PacejkaPhysics
         /// <summary>
         /// Adherencia de la superficie (adimensional). Un valor negativo se trata como 0.
         /// En <see cref="MagicFormula.EvaluateTire"/> es el coeficiente μ absoluto; en
-        /// <see cref="MotorcycleTireModel.EvaluateTire"/> es el factor λ<sub>μ</sub> relativo a la superficie de ensayo (1 = referencia).
+        /// <see cref="MotorcycleTireModel"/> es el factor λ<sub>μ</sub> relativo a la superficie de ensayo (1 = referencia).
         /// </summary>
         public float SurfaceFriction;
     }

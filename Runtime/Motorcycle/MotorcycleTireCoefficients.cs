@@ -4,13 +4,14 @@ namespace Parozu.PacejkaPhysics
 {
     /// <summary>
     /// Coeficientes de la Fórmula Mágica para neumáticos de moto en deslizamiento puro: fuerzas, momento
-    /// autoalineante y resistencia a la rodadura.
+    /// autoalineante, resistencia a la rodadura y relajación lateral.
     /// </summary>
     /// <remarks>
     /// <para>
     /// Fuerzas y momento autoalineante: Sharp, Evangelou y Limebeer (2004), §4.1–4.3, ec. (1)–(22), versión simétrica
     /// (sin desplazamientos S_H ni S_V) de Pacejka (2006), §11.6.1, ec. 11.E9–11.E49.
     /// Resistencia a la rodadura: forma de Pacejka (2006), ec. 9.231.
+    /// Relajación lateral: Sharp et al. (2004), §4.8, con el modelo de un punto de contacto de Pacejka (2006), §7.2.
     /// Los nombres siguen la notación del artículo (p<sub>Dx1</sub> → <c>PDx1</c>, q<sub>Bz1</sub> → <c>QBz1</c>…).
     /// </para>
     /// <para>
@@ -186,5 +187,29 @@ namespace Parozu.PacejkaPhysics
 
         /// <summary>Velocidad de referencia V<sub>0</sub> de la resistencia a la rodadura (m/s). Debe ser &gt; 0.</summary>
         public float ReferenceSpeedMps;
+
+        // ── Relajación lateral, Sharp et al. (2004) §4.8 y Pacejka (2006) §7.2 ──────
+
+        /// <summary>
+        /// Flexibilidad lateral de la carcasa a velocidad nula, a<sub>0</sub> (m/N). Es la inversa de la rigidez lateral
+        /// C<sub>Fy</sub> a nivel del suelo. Con 0 no hay datos de relajación y se usa la deriva estacionaria.
+        /// </summary>
+        /// <remarks>
+        /// Sharp et al. (2004), §4.8: σ = K<sub>yα</sub>·(a<sub>0</sub> + a<sub>1</sub>·V + a<sub>2</sub>·V²). Como
+        /// σ = C<sub>Fα</sub>/C<sub>Fy</sub> (Pacejka, 2006, ec. 7.6), el paréntesis es la flexibilidad 1/C<sub>Fy</sub>.
+        /// </remarks>
+        public float CarcassCompliance0;
+
+        /// <summary>Variación lineal de la flexibilidad lateral con la velocidad, a<sub>1</sub> (s/N).</summary>
+        public float CarcassCompliance1;
+
+        /// <summary>Variación cuadrática de la flexibilidad lateral con la velocidad, a<sub>2</sub> (s²/(m·N)).</summary>
+        public float CarcassCompliance2;
+
+        /// <summary>
+        /// Amortiguamiento lateral a velocidad nula, k<sub>V,low0</sub> (N·s/m). Se desvanece hasta 0 en
+        /// <see cref="MotorcycleTireRelaxation.LowSpeedThresholdMps"/> (Pacejka, 2006, ec. 7.26 y 8.128).
+        /// </summary>
+        public float LowSpeedDampingNsPerM;
     }
 }

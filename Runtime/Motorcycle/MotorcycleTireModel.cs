@@ -3,14 +3,19 @@ using System;
 namespace Parozu.PacejkaPhysics
 {
     /// <summary>
-    /// Fórmula Mágica para neumáticos de moto: fuerzas en deslizamiento puro con camber grande.
-    /// Funciones puras y deterministas.
+    /// Fórmula Mágica para neumáticos de moto: fuerzas, momento autoalineante y resistencia a la rodadura en
+    /// deslizamiento puro con camber grande. Funciones puras y deterministas.
     /// </summary>
     /// <remarks>
     /// <para>
-    /// Ecuaciones de Sharp, Evangelou y Limebeer (2004), §4.1–4.2, ec. (1)–(13), equivalentes a
-    /// Pacejka (2006), §11.6.1, ec. 11.E9–11.E32 sin desplazamientos (neumático simétrico).
-    /// Validadas frente a Pacejka (2006), Fig. 11.31 (ver <c>Documentation~/MotorcycleTireModel.md</c>).
+    /// Ecuaciones de Sharp, Evangelou y Limebeer (2004), §4.1–4.3, ec. (1)–(22), equivalentes a
+    /// Pacejka (2006), §11.6.1, ec. 11.E9–11.E49 sin desplazamientos (neumático simétrico).
+    /// Resistencia a la rodadura con la forma de Pacejka (2006), ec. 9.231.
+    /// Validación en <c>Documentation~/MotorcycleTireModel.md</c>.
+    /// </para>
+    /// <para>
+    /// Los momentos se refieren al punto de contacto real del neumático toroidal, así que no hay término s·F<sub>x</sub>
+    /// (Sharp et al., 2004, §4.4.3) ni momento de vuelco M<sub>x</sub> (§3).
     /// </para>
     /// <para>
     /// Convención "SAE adaptada" (ver <see cref="TireInput"/>). <see cref="TireInput.SurfaceFriction"/> actúa como
@@ -24,6 +29,13 @@ namespace Parozu.PacejkaPhysics
     public static class MotorcycleTireModel
     {
         const float Epsilon = 1e-6f;
+
+        /// <summary>
+        /// Velocidad de rodadura por debajo de la cual la resistencia a la rodadura se anula de forma suave (m/s):
+        /// M<sub>y</sub> se multiplica por (2/π)·atan(V<sub>r</sub>/V<sub>s</sub>), como el arctan de Pacejka (2006), ec. 4.E70.
+        /// Evita que el momento cambie de signo de golpe con la rueda parada.
+        /// </summary>
+        public const float RollingResistanceSmoothingSpeedMps = 0.1f;
 
         /// <summary>
         /// Calcula Fx y Fy de un neumático de moto a partir del estado de la rueda.
@@ -58,7 +70,11 @@ namespace Parozu.PacejkaPhysics
             float maxFy = LateralPeak(fz, input.CamberAngleRad, lambdaMu, coefficients);
             MagicFormula.ClampToFrictionEllipse(ref fx, ref fy, maxFx, maxFy, out bool saturated);
 
-            return new TireOutput(fx, fy, kappa, alpha, saturated);
+            float mz = AligningMomentPureSlip(alpha, input.CamberAngleRad, fz, lambdaMu, coefficients);
+            float my = RollingResistanceMoment(fz, input.ForwardSpeedMps, input.WheelAngularVelocityRadPerSec * input.EffectiveRadiusM,
+                input.EffectiveRadiusM, coefficients);
+
+            return new TireOutput(fx, fy, kappa, alpha, saturated, mz, my);
         }
 
         /// <summary>
@@ -121,6 +137,116 @@ namespace Parozu.PacejkaPhysics
             float camberPart = c.CGamma * MathF.Atan(Shape(bg * g, eg));
 
             return dy * MathF.Sin(slipPart + camberPart);
+        }
+
+        /// <summary>
+        /// Momento autoalineante en deriva pura con camber, M<sub>z0</sub> (N·m). Ec. (14)–(22); Pacejka 11.E33–11.E47.
+        /// </summary>
+        /// <remarks>
+        /// M<sub>z0</sub> = −t·F<sub>y0,γ=0</sub> + M<sub>zr0</sub>: el rastro neumático t multiplica la fuerza lateral sin camber
+        /// y el momento residual M<sub>zr0</sub> recoge el efecto del camber. λ<sub>μ</sub> actúa como en Pacejka (11.E41, 11.E46,
+        /// 11.E47): divide B<sub>t</sub> y el término q<sub>Bz9</sub> de B<sub>r</sub>, y multiplica D<sub>r</sub>.
+        /// </remarks>
+        /// <param name="slipAngleRad">α (rad).</param>
+        /// <param name="camberAngleRad">γ (rad), positivo inclinado a la derecha.</param>
+        /// <param name="normalLoadN">F<sub>z</sub> (N). Si es ≤ 0 devuelve 0.</param>
+        /// <param name="frictionScale">λ<sub>μ</sub>. Si es ≤ 0 devuelve 0.</param>
+        /// <param name="c">Coeficientes del neumático.</param>
+        public static float AligningMomentPureSlip(float slipAngleRad, float camberAngleRad, float normalLoadN, float frictionScale, in MotorcycleTireCoefficients c)
+        {
+            if (normalLoadN <= 0f || frictionScale <= 0f)
+            {
+                return 0f;
+            }
+
+            float fz = normalLoadN;
+            float a = slipAngleRad;
+            float g = camberAngleRad;
+            float dfz = NormalizedLoadIncrement(fz, c);
+            float fz0 = MathF.Max(Epsilon, c.NominalLoadN);
+            float r0 = c.AligningMomentReferenceRadiusM;
+            float cosAlpha = 1f / MathF.Sqrt(1f + a * a);
+
+            // Rastro neumático, ec. (15), (18)–(20).
+            float bt = TrailStiffness(fz, g, c) / frictionScale;
+            float ct = c.QCz1;
+            float dt = fz * (r0 / fz0) * (c.QDz1 + c.QDz2 * dfz) * (1f + c.QDz3 * MathF.Abs(g) + c.QDz4 * g * g);
+            float et = MathF.Min(TrailCurvature(a, fz, g, bt, c), 1f);
+            float trail = dt * MathF.Cos(ct * MathF.Atan(Shape(bt * a, et))) * cosAlpha;
+            float fyNoCamber = LateralForcePureSlip(a, 0f, fz, frictionScale, c);
+
+            // Momento residual, ec. (16), (17), (21), (22).
+            LateralShape(g, fz, frictionScale, c, out float by, out float cy);
+            float br = c.QBz9 / frictionScale + c.QBz10 * by * cy;
+            float shr = (c.QHz3 + c.QHz4 * dfz) * g;
+            float dr = fz * r0 * ((c.QDz8 + c.QDz9 * dfz) * g + (c.QDz10 + c.QDz11 * dfz) * g * MathF.Abs(g)) * cosAlpha * frictionScale;
+            float residual = dr * MathF.Cos(MathF.Atan(br * (a + shr)));
+
+            return -trail * fyNoCamber + residual;
+        }
+
+        /// <summary>
+        /// Coeficiente de resistencia a la rodadura f<sub>r</sub> = q<sub>sy1</sub> + q<sub>sy3</sub>|V/V<sub>0</sub>| + q<sub>sy4</sub>(V/V<sub>0</sub>)⁴
+        /// (adimensional). Pacejka (2006), ec. 9.231. La fuerza de resistencia es f<sub>r</sub>·F<sub>z</sub> (Cossalter, 2006, §2.3).
+        /// </summary>
+        /// <param name="forwardSpeedMps">V<sub>x</sub> (m/s).</param>
+        /// <param name="c">Coeficientes del neumático.</param>
+        public static float RollingResistanceCoefficient(float forwardSpeedMps, in MotorcycleTireCoefficients c)
+        {
+            float v = MathF.Abs(forwardSpeedMps) / MathF.Max(Epsilon, c.ReferenceSpeedMps);
+            float v2 = v * v;
+            return c.QSy1 + c.QSy3 * v + c.QSy4 * v2 * v2;
+        }
+
+        /// <summary>
+        /// Momento de resistencia a la rodadura sobre el eje de la rueda (N·m), con el signo de <see cref="TireOutput.RollingResistanceMomentNm"/>:
+        /// M<sub>y</sub> = −f<sub>r</sub>·F<sub>z</sub>·R<sub>e</sub>·(2/π)·atan(V<sub>r</sub>/V<sub>s</sub>).
+        /// </summary>
+        /// <param name="normalLoadN">F<sub>z</sub> (N). Si es ≤ 0 devuelve 0.</param>
+        /// <param name="forwardSpeedMps">V<sub>x</sub> (m/s), para f<sub>r</sub>.</param>
+        /// <param name="rollingSpeedMps">V<sub>r</sub> = Ω·R<sub>e</sub> (m/s), para el sentido.</param>
+        /// <param name="effectiveRadiusM">R<sub>e</sub> (m): brazo de la fuerza de resistencia.</param>
+        /// <param name="c">Coeficientes del neumático.</param>
+        public static float RollingResistanceMoment(float normalLoadN, float forwardSpeedMps, float rollingSpeedMps, float effectiveRadiusM, in MotorcycleTireCoefficients c)
+        {
+            if (normalLoadN <= 0f || effectiveRadiusM <= 0f)
+            {
+                return 0f;
+            }
+
+            float direction = 2f / MathF.PI * MathF.Atan(rollingSpeedMps / RollingResistanceSmoothingSpeedMps);
+            return -RollingResistanceCoefficient(forwardSpeedMps, c) * normalLoadN * effectiveRadiusM * direction;
+        }
+
+        /// <summary>Rigidez del rastro B<sub>t</sub> sin λ<sub>μ</sub>, ec. (18).</summary>
+        internal static float TrailStiffness(float normalLoadN, float camberAngleRad, in MotorcycleTireCoefficients c)
+        {
+            float dfz = NormalizedLoadIncrement(normalLoadN, c);
+            float g = camberAngleRad;
+            return (c.QBz1 + c.QBz2 * dfz) * (1f + c.QBz5 * MathF.Abs(g) + c.QBz6 * g * g);
+        }
+
+        /// <summary>
+        /// Curvatura del rastro E<sub>t</sub> sin limitar, ec. (20): (q<sub>Ez1</sub> + q<sub>Ez2</sub>·df<sub>z</sub>)·{1 + q<sub>Ez5</sub>·γ·(2/π)·atan(B<sub>t</sub>·C<sub>t</sub>·α)}.
+        /// El modelo la limita a ≤ 1. <c>trailStiffness</c> es B<sub>t</sub> ya escalado con λ<sub>μ</sub>.
+        /// </summary>
+        internal static float TrailCurvature(float slipAngleRad, float normalLoadN, float camberAngleRad, float trailStiffness, in MotorcycleTireCoefficients c)
+        {
+            float dfz = NormalizedLoadIncrement(normalLoadN, c);
+            float bt = trailStiffness;
+            return (c.QEz1 + c.QEz2 * dfz) * (1f + c.QEz5 * camberAngleRad * (2f / MathF.PI) * MathF.Atan(bt * c.QCz1 * slipAngleRad));
+        }
+
+        /// <summary>B<sub>y</sub> y C<sub>y</sub> de la fuerza lateral con camber (para B<sub>r</sub>, ec. 21).</summary>
+        static void LateralShape(float camberAngleRad, float normalLoadN, float frictionScale, in MotorcycleTireCoefficients c,
+            out float by, out float cy)
+        {
+            float g2 = camberAngleRad * camberAngleRad;
+            float fz0 = MathF.Max(Epsilon, c.NominalLoadN);
+            float dy = LateralPeak(normalLoadN, camberAngleRad, frictionScale, c);
+            float kya = c.PKy1 * fz0 * MathF.Sin(c.PKy2 * MathF.Atan(normalLoadN / ((c.PKy3 + c.PKy4 * g2) * fz0))) / (1f + c.PKy5 * g2);
+            cy = c.Cy;
+            by = kya / MathF.Max(Epsilon, cy * dy);
         }
 
         /// <summary>Pico longitudinal D<sub>x</sub> = λ<sub>μ</sub>·(p<sub>Dx1</sub> + p<sub>Dx2</sub>·df<sub>z</sub>)·F<sub>z</sub> (N), ec. (3).</summary>

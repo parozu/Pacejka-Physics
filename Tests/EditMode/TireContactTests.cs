@@ -102,5 +102,27 @@ namespace Parozu.PacejkaPhysics.Tests.EditMode
 
             AssertVector(state.ToWorldForce(output, 1400f), new Vector3(300f, 1400f, -500f), "fuerza");
         }
+
+        [Test]
+        public void ToWorldAligningMoment_IsAlongTheGroundNormal()
+        {
+            // Mz > 0 gira la rueda a la derecha: en Unity es rotación positiva alrededor de +y (ver TireAxes).
+            var center = new Vector3(0f, Rear.UnloadedRadiusM - 0.01f, 0f);
+            var state = TireContact.Solve(center, Vector3.right, Vector3.zero, Vector3.up, Rear);
+            var output = new TireOutput(0f, 0f, 0f, 0f, false, 25f, -3f);
+
+            AssertVector(state.ToWorldAligningMoment(output), new Vector3(0f, 25f, 0f), "momento");
+            AssertVector(state.ToWorldAligningMoment(output), TireAxes.AngularToUnity(new TireVector(0f, 0f, 25f)), "momento vía TireAxes");
+        }
+
+        [Test]
+        public void ToWorldAligningMoment_IsZeroOutOfContact()
+        {
+            var center = new Vector3(0f, Rear.UnloadedRadiusM + 0.01f, 0f);
+            var state = TireContact.Solve(center, Vector3.right, Vector3.zero, Vector3.up, Rear);
+            var output = new TireOutput(0f, 0f, 0f, 0f, false, 25f, -3f);
+
+            AssertVector(state.ToWorldAligningMoment(output), Vector3.zero, "momento");
+        }
     }
 }

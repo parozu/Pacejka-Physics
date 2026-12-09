@@ -87,6 +87,20 @@ namespace Parozu.PacejkaPhysics.Unity
 
             return Forward * output.LongitudinalForceN + Right * output.LateralForceN + Normal * normalLoadN;
         }
+
+        /// <summary>
+        /// Momento autoalineante (mundo) que el suelo ejerce sobre la rueda: M<sub>z</sub> alrededor de la normal al suelo.
+        /// En Unity (levógiro) girar a la derecha es rotación positiva alrededor de "arriba", igual que M<sub>z</sub> &gt; 0
+        /// en ejes del neumático, así que el vector es <see cref="Normal"/>·M<sub>z</sub> (ver <see cref="TireAxes.AngularToUnity"/>).
+        /// </summary>
+        /// <remarks>
+        /// La resistencia a la rodadura (<see cref="TireOutput.RollingResistanceMomentNm"/>) no se incluye: actúa sobre el
+        /// giro de la rueda y se suma a su ecuación de giro.
+        /// </remarks>
+        public Vector3 ToWorldAligningMoment(in TireOutput output)
+        {
+            return IsInContact ? Normal * output.AligningMomentNm : Vector3.zero;
+        }
     }
 
     /// <summary>

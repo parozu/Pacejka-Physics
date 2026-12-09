@@ -2,14 +2,14 @@
 
 Paquete de física de neumáticos basado en la **Fórmula Mágica de Pacejka** para Unity 6. El núcleo matemático es C# puro, sin `MonoBehaviour`, para que se pueda usar tanto en simulaciones deterministas como en entornos de entrenamiento con ML-Agents.
 
-> Estado: **v0.5.1**. El objetivo del paquete es modelar neumáticos de moto (Pacejka, 2006, cap. 11).
+> Estado: **v0.6.0**. El objetivo del paquete es modelar neumáticos de moto (Pacejka, 2006, cap. 11).
 
 ## Instalación
  
 En `Packages/manifest.json` de tu proyecto:
  
 ```json
-"com.parozu.pacejkaphysics": "https://github.com/parozu/Pacejka-Physics.git#v0.5.1"
+"com.parozu.pacejkaphysics": "https://github.com/parozu/Pacejka-Physics.git#v0.6.0"
 ```
 
 
@@ -32,6 +32,8 @@ TireInput input = new TireInput
 };
 
 TireOutput output = MotorcycleTireModel.EvaluateTire(input, rearTire);
+// output.AligningMomentNm: momento autoalineante Mz
+// output.RollingResistanceMomentNm: resistencia a la rodadura, se suma a la ecuación de giro de la rueda
 ```
 
 Ecuaciones, coeficientes y validación: [`Documentation~/MotorcycleTireModel.md`](Documentation~/MotorcycleTireModel.md).
@@ -51,6 +53,8 @@ if (contact.IsInContact)
     TireInput input = contact.ToTireInput(body.GetPointVelocity(contact.CrownCenter), wheelSpin, fz, 1f);
     TireOutput output = MotorcycleTireModel.EvaluateTire(input, rearTire);
     body.AddForceAtPosition(contact.ToWorldForce(output, fz), contact.ContactPoint);
+    body.AddTorque(contact.ToWorldAligningMoment(output));
+    // Giro de la rueda: I·dΩ/dt = T_motor − T_freno − Fx·Re + output.RollingResistanceMomentNm
 }
 ```
 
@@ -87,15 +91,17 @@ TireOutput output = MagicFormula.EvaluateTire(input, rearTire);
 // output.SlipAngleRad, output.IsSaturated
 ```
 
-## API pública (v0.5.1)
+## API pública (v0.6.0)
 
 | Miembro | Para qué sirve |
 |---|---|
-| `MotorcycleTireModel.EvaluateTire` | Fuerzas de un neumático de moto (deslizamiento puro con camber grande) |
+| `MotorcycleTireModel.EvaluateTire` | Fuerzas y momentos de un neumático de moto (deslizamiento puro con camber grande) |
 | `MotorcycleTireModel.LongitudinalForcePureSlip` / `LateralForcePureSlip` | Fx₀(κ) y Fy₀(α, γ), para dibujar curvas |
+| `MotorcycleTireModel.AligningMomentPureSlip` | Momento autoalineante Mz₀(α, γ) |
+| `MotorcycleTireModel.RollingResistanceCoefficient` / `RollingResistanceMoment` | Resistencia a la rodadura f<sub>r</sub>(V) y M<sub>y</sub> |
 | `MotorcycleTireCoefficients` / `MotorcycleTirePresets` | Coeficientes y juegos publicados (120/70, 180/55, 160/70) |
 | `MotorcycleTireGeometry` / `MotorcycleTireContact` | Geometría toroidal: carga normal, radio efectivo, altura y desplazamiento del contacto |
-| `Unity.TireContact` / `Unity.TireContactState` | Contacto del neumático con el suelo en coordenadas de Unity |
+| `Unity.TireContact` / `Unity.TireContactState` | Contacto del neumático con el suelo en coordenadas de Unity; fuerza y momento autoalineante en el mundo |
 | `Unity.MotorcycleTireAsset` | `ScriptableObject` con coeficientes de moto y menú para cargar presets |
 | `MagicFormula.EvaluateTire` | Calcula Fx y Fy de un neumático a partir de `TireInput` y `TireParameters` |
 | `MagicFormula.Evaluate` | Evalúa una curva de la Fórmula Mágica (útil para dibujar curvas) |
@@ -113,11 +119,13 @@ TireOutput output = MagicFormula.EvaluateTire(input, rearTire);
 - κ > 0 al traccionar, < 0 al frenar, −1 con la rueda bloqueada.
 - Derrape a la derecha (Vy > 0) ⇒ α < 0 ⇒ Fy < 0 (la fuerza se opone al derrape).
 - Inclinación a la derecha ⇒ γ > 0 ⇒ empuje lateral hacia la derecha.
+- Mz > 0 gira la rueda a la derecha; con α > 0 es negativo (se opone a la deriva).
+- M<sub>y</sub> lleva el signo de Ω y siempre la frena.
 
 Detalle completo y relación con los ejes de Unity en [`Documentation~/Conventions.md`](Documentation~/Conventions.md).
 
 ### Reglas de validación
-- `NormalLoadN ≤ 0`: rueda en el aire. Fuerzas a 0; κ y α se calculan igualmente.
+- `NormalLoadN ≤ 0`: rueda en el aire. Fuerzas y momentos a 0; κ y α se calculan igualmente.
 - `EffectiveRadiusM ≤ 0`: entrada inválida. Todo a 0.
 - `SurfaceFriction < 0`: se trata como 0.
 - Velocidad de avance cercana a 0: κ y α usan `DefaultMinSpeedMps` (2 m/s) como denominador, por estabilidad numérica.

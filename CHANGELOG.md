@@ -6,6 +6,24 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ## [Sin publicar]
 
+## [0.6.0] - 2026-12-09
+
+### Añadido
+- Momento autoalineante M<sub>z</sub> en deslizamiento puro con camber (Sharp, Evangelou y Limebeer, 2004, ec. 14–22; Pacejka, 2006, 11.E33–11.E47): `MotorcycleTireModel.AligningMomentPureSlip`.
+- Resistencia a la rodadura con la forma de Pacejka (2006, ec. 9.231): `MotorcycleTireModel.RollingResistanceCoefficient` y `RollingResistanceMoment`. Se anula de forma suave con la rueda parada (`RollingResistanceSmoothingSpeedMps` = 0,1 m/s).
+- `TireOutput.AligningMomentNm` y `TireOutput.RollingResistanceMomentNm`, y un constructor con los momentos. El constructor anterior sigue existiendo y deja los momentos a 0.
+- `MotorcycleTireCoefficients`: 21 coeficientes de M<sub>z</sub> (tabla III, con R<sub>0</sub> = radio de corona) y 4 de resistencia a la rodadura.
+- Presets: M<sub>z</sub> de la tabla III para los tres neumáticos. Resistencia a la rodadura ajustada a la fórmula de Cooper (Cossalter, 2006, §2.3) con las presiones mínimas de Michelin en MotoGP (1,80 / 1,68 bar).
+- `TireContactState.ToWorldAligningMoment`.
+- `MotorcycleTireAsset` avisa si faltan los coeficientes de momento.
+- Tests `MotorcycleTireMomentTests` (12), `AligningMomentValidationTests` (4) y 2 nuevos en `TireContactTests`.
+- Documentación de los momentos y de su validación en `MotorcycleTireModel.md`, con las figuras `validacion_mz_fig11_32.png` y `validacion_mz_sharp_fig9_11.png`.
+
+### Notas
+- **Migración:** los `MotorcycleTireAsset` creados antes de esta versión tienen los coeficientes nuevos a 0. Vuelve a cargar su preset desde el menú contextual del asset.
+- La tabla III de Sharp et al. (2004) parece tener una errata en q<sub>Ez1</sub>/q<sub>Ez2</sub> del 160/70: E<sub>t</sub> supera 1 por encima de ≈ 2,3 kN. El preset `Reference160_70` solo vale para M<sub>z</sub> hasta esa carga. Los presets 120/70 y 180/55 cumplen las restricciones en todo el rango.
+- M<sub>z</sub> no incluye todavía el efecto del deslizamiento longitudinal (ec. 27–31): llega con el deslizamiento combinado en la v0.8.0.
+
 ## [0.5.1] - 2026-12-08
 
 ### Corregido

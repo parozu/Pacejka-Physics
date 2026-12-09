@@ -3,13 +3,15 @@ using System;
 namespace Parozu.PacejkaPhysics
 {
     /// <summary>
-    /// Coeficientes de la Fórmula Mágica para neumáticos de moto en deslizamiento puro.
+    /// Coeficientes de la Fórmula Mágica para neumáticos de moto en deslizamiento puro: fuerzas, momento
+    /// autoalineante y resistencia a la rodadura.
     /// </summary>
     /// <remarks>
     /// <para>
-    /// Formulación de Sharp, Evangelou y Limebeer (2004), §4.1–4.2, ec. (1)–(13): versión simétrica
-    /// (sin desplazamientos S_H ni S_V) de Pacejka (2006), §11.6.1, ec. 11.E9–11.E32.
-    /// Los nombres siguen la notación del artículo (p<sub>Dx1</sub> → <c>PDx1</c>…).
+    /// Fuerzas y momento autoalineante: Sharp, Evangelou y Limebeer (2004), §4.1–4.3, ec. (1)–(22), versión simétrica
+    /// (sin desplazamientos S_H ni S_V) de Pacejka (2006), §11.6.1, ec. 11.E9–11.E49.
+    /// Resistencia a la rodadura: forma de Pacejka (2006), ec. 9.231.
+    /// Los nombres siguen la notación del artículo (p<sub>Dx1</sub> → <c>PDx1</c>, q<sub>Bz1</sub> → <c>QBz1</c>…).
     /// </para>
     /// <para>
     /// Los ángulos de las ecuaciones están en radianes. Juegos de valores publicados en <see cref="MotorcycleTirePresets"/>.
@@ -102,5 +104,87 @@ namespace Parozu.PacejkaPhysics
 
         /// <summary>Curvatura de la parte de camber, E<sub>γ</sub>. Debe ser &lt; 1.</summary>
         public float EGamma;
+
+        // ── Momento autoalineante, ec. (14)–(22) ──────────────────────────────────
+
+        /// <summary>
+        /// Radio de referencia R<sub>0</sub> de las ec. (19) y (22) (m). En Sharp et al. (2004), §4.3, es el
+        /// <b>radio de corona</b> del neumático, no el radio de la rueda: los coeficientes q<sub>Dz</sub> se ajustaron con él.
+        /// </summary>
+        public float AligningMomentReferenceRadiusM;
+
+        /// <summary>Factor de forma del rastro neumático, C<sub>t</sub> (q<sub>Cz1</sub> en Pacejka). Debe ser &gt; 0.</summary>
+        public float QCz1;
+
+        /// <summary>Rigidez del rastro a carga nominal, q<sub>Bz1</sub>.</summary>
+        public float QBz1;
+
+        /// <summary>Variación de la rigidez del rastro con la carga, q<sub>Bz2</sub>.</summary>
+        public float QBz2;
+
+        /// <summary>Variación de la rigidez del rastro con |γ|, q<sub>Bz5</sub>.</summary>
+        public float QBz5;
+
+        /// <summary>Variación de la rigidez del rastro con γ², q<sub>Bz6</sub>.</summary>
+        public float QBz6;
+
+        /// <summary>Rigidez del momento residual, q<sub>Bz9</sub>.</summary>
+        public float QBz9;
+
+        /// <summary>Rigidez del momento residual proporcional a B<sub>y</sub>·C<sub>y</sub>, q<sub>Bz10</sub>.</summary>
+        public float QBz10;
+
+        /// <summary>Pico del rastro neumático a carga nominal (relativo a R<sub>0</sub>), q<sub>Dz1</sub>.</summary>
+        public float QDz1;
+
+        /// <summary>Variación del pico del rastro con la carga, q<sub>Dz2</sub>.</summary>
+        public float QDz2;
+
+        /// <summary>Variación del pico del rastro con |γ|, q<sub>Dz3</sub>.</summary>
+        public float QDz3;
+
+        /// <summary>Variación del pico del rastro con γ², q<sub>Dz4</sub>.</summary>
+        public float QDz4;
+
+        /// <summary>Momento residual proporcional a γ, q<sub>Dz8</sub>.</summary>
+        public float QDz8;
+
+        /// <summary>Variación con la carga del momento residual proporcional a γ, q<sub>Dz9</sub>.</summary>
+        public float QDz9;
+
+        /// <summary>Momento residual proporcional a γ·|γ|, q<sub>Dz10</sub>.</summary>
+        public float QDz10;
+
+        /// <summary>Variación con la carga del momento residual proporcional a γ·|γ|, q<sub>Dz11</sub>.</summary>
+        public float QDz11;
+
+        /// <summary>Curvatura del rastro a carga nominal, q<sub>Ez1</sub>. Se exige E<sub>t</sub> &lt; 1.</summary>
+        public float QEz1;
+
+        /// <summary>Variación de la curvatura del rastro con la carga, q<sub>Ez2</sub>.</summary>
+        public float QEz2;
+
+        /// <summary>Variación de la curvatura del rastro con γ, q<sub>Ez5</sub>.</summary>
+        public float QEz5;
+
+        /// <summary>Desplazamiento del momento residual proporcional a γ, q<sub>Hz3</sub>.</summary>
+        public float QHz3;
+
+        /// <summary>Variación con la carga del desplazamiento del momento residual, q<sub>Hz4</sub>.</summary>
+        public float QHz4;
+
+        // ── Resistencia a la rodadura, Pacejka (2006) ec. 9.231 ───────────────────
+
+        /// <summary>Coeficiente de resistencia a la rodadura a velocidad nula, q<sub>sy1</sub>.</summary>
+        public float QSy1;
+
+        /// <summary>Término lineal en |V<sub>x</sub>/V<sub>0</sub>|, q<sub>sy3</sub>.</summary>
+        public float QSy3;
+
+        /// <summary>Término en (V<sub>x</sub>/V<sub>0</sub>)⁴, q<sub>sy4</sub>.</summary>
+        public float QSy4;
+
+        /// <summary>Velocidad de referencia V<sub>0</sub> de la resistencia a la rodadura (m/s). Debe ser &gt; 0.</summary>
+        public float ReferenceSpeedMps;
     }
 }

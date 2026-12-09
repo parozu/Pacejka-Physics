@@ -37,6 +37,8 @@ En el código, Vx y Vy usan `max(|Vx|, DefaultMinSpeedMps)` como denominador par
 |---|---|
 | Fx | > 0 hacia delante (tracción), < 0 hacia atrás (frenada). Crece con κ |
 | Fy | > 0 hacia la derecha. Crece con α y con γ: una moto inclinada a la derecha recibe empuje hacia la derecha (ec. 11.29: Fy = C_Fα·α + C_Fγ·γ) |
+| Mz | Momento alrededor de z (abajo): > 0 gira la rueda a la derecha. Con α > 0 es negativo y tiende a reducir la deriva (Fig. 11.32) |
+| My | Resistencia a la rodadura sobre el eje de la rueda, con el signo de Ω (> 0 rodando hacia delante): siempre se opone al giro. Se suma a I·dΩ/dt |
 
 ## Relación con Unity
 

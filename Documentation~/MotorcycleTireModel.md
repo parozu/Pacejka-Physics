@@ -4,7 +4,8 @@
 
 - **Ecuaciones y coeficientes:** Sharp, R. S., Evangelou, S. y Limebeer, D. J. N. (2004). *Advances in the modelling of motorcycle dynamics*. Multibody System Dynamics, 12(3), 251–283. §4.1, §4.2 y §4.5; tablas I y II.
 - **Formulación de referencia:** Pacejka, H. B. (2006). *Tyre and Vehicle Dynamics* (2.ª ed.). §11.6.1, ec. 11.E9–11.E32.
-- **Datos de validación:** Pacejka (2006), Fig. 11.31 (pág. 584): neumático 160/70 ZR17 medido en el Delft Tyre Test Trailer.
+- **Datos de validación:** Pacejka (2006), Fig. 11.31 y 11.32 (págs. 584–585): neumático 160/70 ZR17 medido en el Delft Tyre Test Trailer. Sharp et al. (2004), Figs. 9–11.
+- **Resistencia a la rodadura:** forma de Pacejka (2006), ec. 9.231, ajustada a la fórmula de Cooper que recoge Cossalter, V. (2006). *Motorcycle Dynamics* (2.ª ed.), §2.3.
 
 El artículo usa la formulación de Pacejka §11.6.1 **sin desplazamientos** (S<sub>Hx</sub>, S<sub>Vx</sub>, S<sub>Hy</sub> = 0) para representar un neumático simétrico izquierda/derecha.
 
@@ -76,3 +77,78 @@ Todos los errores máximos están por debajo de 0,2 kN (≈ 6 % del pico a 3 kN)
 2. Los dos ajustes son independientes: el del libro y el del artículo se hicieron sobre los mismos datos con métodos distintos.
 
 Los tests `Figure11_31ValidationTests` comprueban estas cotas automáticamente (0,20 kN por punto y 0,11 kN RMS por curva).
+
+## Momento autoalineante (v0.6.0)
+
+Artículo ec. 14–22; Pacejka 11.E33–11.E47 sin desplazamientos:
+
+- M<sub>z0</sub> = −t·F<sub>y0,γ=0</sub> + M<sub>zr0</sub>
+- t = D<sub>t</sub> cos[C<sub>t</sub> arctan{B<sub>t</sub>α − E<sub>t</sub>(B<sub>t</sub>α − arctan(B<sub>t</sub>α))}] / √(1 + α²)
+- B<sub>t</sub> = (q<sub>Bz1</sub> + q<sub>Bz2</sub> df<sub>z</sub>)(1 + q<sub>Bz5</sub>|γ| + q<sub>Bz6</sub>γ²) / λ<sub>μ</sub>
+- C<sub>t</sub> = q<sub>Cz1</sub>
+- D<sub>t</sub> = F<sub>z</sub>(R<sub>0</sub>/F<sub>z0</sub>)(q<sub>Dz1</sub> + q<sub>Dz2</sub> df<sub>z</sub>)(1 + q<sub>Dz3</sub>|γ| + q<sub>Dz4</sub>γ²)
+- E<sub>t</sub> = (q<sub>Ez1</sub> + q<sub>Ez2</sub> df<sub>z</sub>){1 + q<sub>Ez5</sub>γ(2/π) arctan(B<sub>t</sub>C<sub>t</sub>α)}, limitado a ≤ 1
+- M<sub>zr0</sub> = D<sub>r</sub> cos[arctan(B<sub>r</sub>(α + S<sub>Hr</sub>))]
+- S<sub>Hr</sub> = (q<sub>Hz3</sub> + q<sub>Hz4</sub> df<sub>z</sub>)γ
+- B<sub>r</sub> = q<sub>Bz9</sub>/λ<sub>μ</sub> + q<sub>Bz10</sub> B<sub>y</sub>C<sub>y</sub>
+- D<sub>r</sub> = λ<sub>μ</sub> F<sub>z</sub>R<sub>0</sub>{(q<sub>Dz8</sub> + q<sub>Dz9</sub> df<sub>z</sub>)γ + (q<sub>Dz10</sub> + q<sub>Dz11</sub> df<sub>z</sub>)γ|γ|} / √(1 + α²)
+
+**R<sub>0</sub> es el radio de corona** (0,06 m en el 120/70, 0,09 m en el 180/55, 0,08 m en el 160/70), no el radio de la rueda como en Pacejka: así lo define el artículo (§4.3) y con él se ajustaron los coeficientes. Se guarda en `AligningMomentReferenceRadiusM`.
+
+λ<sub>μ</sub> actúa como en Pacejka (11.E41, 11.E46 y 11.E47). Los momentos se refieren al punto de contacto real del neumático toroidal, así que no hay término s·F<sub>x</sub> (artículo §4.4.3) ni M<sub>x</sub> (§3). El efecto del deslizamiento longitudinal sobre M<sub>z</sub> (ec. 27–31) llega en la v0.8.0.
+
+### Validación del momento autoalineante
+
+**Neumáticos de la moto (120/70 y 180/55) frente a Sharp et al. (2004), Figs. 10 y 11.** Las figuras están rasterizadas. En rojo, la implementación con los coeficientes publicados sobre el ajuste del artículo (líneas finas) y las medidas (líneas gruesas):
+
+![Validación frente a Sharp et al. (2004)](validacion_mz_sharp_fig9_11.png)
+
+Las curvas rojas coinciden con las finas en las 24 combinaciones de carga y camber. La comparación numérica se hizo así:
+
+- Se buscó la línea fina más cercana a cada curva del modelo en ±5 píxeles (±3,6 N·m), en los tramos sin medidas encima (|β| = 0,125–0,195).
+- Error RMS de 0,2 a 2,3 N·m según la curva.
+- Al escalar el modelo un 5 %, el error RMS global pasa de 1,2 a 2,2 N·m, así que la comparación distingue diferencias de ese orden.
+
+Los tests usan 24 puntos digitalizados (β = −0,18 y −0,15; γ = 0, 10 y 20°; 2400 y 3200 N) con 2,5 N·m de tolerancia. Se eligieron esos puntos porque ahí las curvas están separadas entre sí, no por su error.
+
+**160/70 frente a Pacejka (2006), Fig. 11.32** (vectorial):
+
+![Validación frente a Pacejka Fig. 11.32](validacion_mz_fig11_32.png)
+
+| Curva | RMS [N·m] | Máximo [N·m] |
+|---|---|---|
+| Mz(α), γ = 0, Fz = 1000 N | 0,88 | 1,45 |
+| Mz(α), γ = 0, Fz = 2000 N | 2,57 | 3,59 |
+| Mz(α), γ = 0, Fz = 3000 N | no se cumple | — |
+
+A 3000 N la curva no se parece a la del libro ni a la de la Fig. 9 del propio artículo. Con los q<sub>Ez</sub> publicados, E<sub>t</sub> = −3,92 + 10,81·df<sub>z</sub> vale 5,5 a 3 kN, aunque el artículo exige E<sub>t</sub> < 1. El E<sub>t</sub> que mejor reproduce cada curva del libro vale −5,6, −1,9 y −0,5 a 1, 2 y 3 kN. Esos valores ni siquiera siguen una recta en df<sub>z</sub>, así que no se puede deducir qué coeficiente está mal. Lo más probable es una errata en q<sub>Ez1</sub>/q<sub>Ez2</sub> de la fila del 160/70.
+
+Para comprobar los términos de camber se fijó E<sub>t</sub> = −0,46 a 3 kN (figura derecha). Las siete curvas de camber del libro se reproducen con un error RMS de 1,9 a 5,5 N·m. La mayor parte viene del desplazamiento de las medidas que el ajuste simétrico no tiene (+4 N·m a α = 0 con γ = 0).
+
+El 120/70 y el 180/55 cumplen B<sub>t</sub> > 0 y E<sub>t</sub> < 1 para F<sub>z</sub> = 200–4000 N, γ = ±60° y α = ±45° (test `AligningMomentConstraints_HoldInOperatingRange`).
+
+## Resistencia a la rodadura (v0.6.0)
+
+- f<sub>r</sub> = q<sub>sy1</sub> + q<sub>sy3</sub>|V<sub>x</sub>/V<sub>0</sub>| + q<sub>sy4</sub>(V<sub>x</sub>/V<sub>0</sub>)⁴ (Pacejka, 2006, ec. 9.231)
+- M<sub>y</sub> = −f<sub>r</sub>·F<sub>z</sub>·R<sub>e</sub>·(2/π)·atan(V<sub>r</sub>/V<sub>s</sub>), con V<sub>r</sub> = Ω·R<sub>e</sub> y V<sub>s</sub> = 0,1 m/s
+
+La fuerza de resistencia equivalente en el contacto es f<sub>r</sub>·F<sub>z</sub>, como la define Cossalter (2006, §2.3). El arctan, como el de Pacejka 4.E70, anula el momento de forma suave cuando la rueda se para, para que no cambie de signo de golpe.
+
+Los coeficientes de los presets se ajustaron por mínimos cuadrados a la fórmula de Cooper (Cossalter, 2006, §2.3) entre 0 y 165 km/h. Se usaron V<sub>0</sub> = 16,7 m/s y las presiones mínimas de Michelin en MotoGP para 2026: 1,80 bar delante y 1,68 bar detrás.
+
+| | q<sub>sy1</sub> | q<sub>sy3</sub> | q<sub>sy4</sub> | Error máximo 0–165 km/h |
+|---|---|---|---|---|
+| 120/70 (1,80 bar) | 0,01708 | 0,00500 | 2,268·10⁻⁴ | 7,7 % (a 0 km/h) |
+| 180/55 (1,68 bar) | 0,01769 | 0,00536 | 2,430·10⁻⁴ | 7,9 % (a 0 km/h) |
+
+| Velocidad | f<sub>r</sub> trasero (modelo) | Cooper |
+|---|---|---|
+| 0 km/h | 0,0177 | 0,0192 |
+| 100 km/h | 0,0285 | 0,0287 |
+| 165 km/h | 0,0462 | 0,0434 (rama baja) / 0,0579 (rama alta) |
+| 300 km/h | 0,195 | 0,167 (rama alta) |
+| 360 km/h | 0,362 | 0,235 (rama alta) |
+
+Por encima de 165 km/h el modelo extrapola. La fórmula de Cooper tiene otra rama para alta velocidad, pero es discontinua en 165 km/h y la forma de Pacejka no puede seguir las dos a la vez: un ajuste a todo el rango 0–360 km/h deja errores del 21 % en ambos tramos. Las dos fórmulas son de neumáticos de calle de los años 90 y dan valores muy altos a velocidades de MotoGP. Conviene revisarlas si aparecen datos de neumáticos de competición.
+
+El 160/70 no tiene datos de resistencia a la rodadura (q<sub>sy</sub> = 0).

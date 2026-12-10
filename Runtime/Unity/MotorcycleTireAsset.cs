@@ -19,9 +19,9 @@ namespace Parozu.PacejkaPhysics.Unity
         [SerializeField, TextArea(2, 6), Tooltip("Fuente de los valores.")]
         string source = RearSource;
 
-        const string FrontSource = "Sharp, Evangelou y Limebeer (2004), Multibody System Dynamics 12, 251–283. Neumático 120/70 ZR17: tablas II y III y §4.5. Geometría: r_c (§4.3), k_z (tabla A.V); R0 por designación del neumático. Resistencia a la rodadura: forma de Pacejka (2006, ec. 9.231) ajustada a Cooper (Cossalter, 2006, §2.3) a 1,80 bar, 0–165 km/h. Relajación: Sharp et al. (2004), §4.8; amortiguamiento de baja velocidad: Pacejka (2006), ec. 7.26 y tabla 8.4.";
-        const string RearSource = "Sharp, Evangelou y Limebeer (2004), Multibody System Dynamics 12, 251–283. Neumático 180/55 ZR17: tablas II y III y §4.5. Geometría: r_c (§4.3), k_z (tabla A.V); R0 por designación del neumático. Resistencia a la rodadura: forma de Pacejka (2006, ec. 9.231) ajustada a Cooper (Cossalter, 2006, §2.3) a 1,68 bar, 0–165 km/h. Relajación: Sharp et al. (2004), §4.8; amortiguamiento de baja velocidad: Pacejka (2006), ec. 7.26 y tabla 8.4.";
-        const string ReferenceSource = "Sharp, Evangelou y Limebeer (2004), Multibody System Dynamics 12, 251–283. Neumático 160/70 ZR17: tablas I, II y III. Mz válido solo hasta ≈ 2,3 kN (probable errata en q_Ez). Sin resistencia a la rodadura ni relajación.";
+        const string FrontSource = "Sharp, Evangelou y Limebeer (2004), Multibody System Dynamics 12, 251–283. Neumático 120/70 ZR17: tablas II y III y §4.5. Geometría: r_c (§4.3), k_z (tabla A.V); R0 por designación del neumático. Resistencia a la rodadura: forma de Pacejka (2006, ec. 9.231) ajustada a Cooper (Cossalter, 2006, §2.3) a 1,80 bar, 0–165 km/h. Deslizamiento combinado: Sharp et al. (2004), §4.4 y §4.6. Relajación: Sharp et al. (2004), §4.8; amortiguamiento de baja velocidad: Pacejka (2006), ec. 7.26 y tabla 8.4.";
+        const string RearSource = "Sharp, Evangelou y Limebeer (2004), Multibody System Dynamics 12, 251–283. Neumático 180/55 ZR17: tablas II y III y §4.5. Geometría: r_c (§4.3), k_z (tabla A.V); R0 por designación del neumático. Resistencia a la rodadura: forma de Pacejka (2006, ec. 9.231) ajustada a Cooper (Cossalter, 2006, §2.3) a 1,68 bar, 0–165 km/h. Deslizamiento combinado: Sharp et al. (2004), §4.4 y §4.6. Relajación: Sharp et al. (2004), §4.8; amortiguamiento de baja velocidad: Pacejka (2006), ec. 7.26 y tabla 8.4.";
+        const string ReferenceSource = "Sharp, Evangelou y Limebeer (2004), Multibody System Dynamics 12, 251–283. Neumático 160/70 ZR17: tablas I, II y III. Mz válido solo hasta ≈ 2,3 kN (probable errata en q_Ez). Deslizamiento combinado: Sharp et al. (2004), §4.4. Sin resistencia a la rodadura ni relajación.";
 
         /// <summary>Coeficientes del neumático.</summary>
         public MotorcycleTireCoefficients Coefficients => coefficients;
@@ -67,6 +67,9 @@ namespace Parozu.PacejkaPhysics.Unity
 
             if (coefficients.QCz1 <= 0f || coefficients.AligningMomentReferenceRadiusM <= 0f)
                 Debug.LogWarning($"{name}: faltan los coeficientes del momento autoalineante (Ct y R0). Si el asset es anterior a la v0.6.0, vuelve a cargar su preset.", this);
+
+            if (coefficients.RBx1 <= 0f || coefficients.RBy1 <= 0f)
+                Debug.LogWarning($"{name}: sin coeficientes de deslizamiento combinado (rBx1/rBy1 = 0); las fuerzas no se reducen al combinar frenada y deriva. Si el asset es anterior a la v0.8.0, vuelve a cargar su preset.", this);
 
             if (coefficients.CarcassCompliance0 <= 0f)
                 Debug.LogWarning($"{name}: sin datos de relajación (a0 = 0); con estado de relajación se usa la deriva estacionaria. Si el asset es anterior a la v0.7.0, vuelve a cargar su preset.", this);

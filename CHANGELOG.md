@@ -6,6 +6,25 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ## [Sin publicar]
 
+## [0.8.0] - 2026-12-10
+
+### Añadido
+- Deslizamiento combinado de Sharp, Evangelou y Limebeer (2004), §4.4: funciones de pérdida `MotorcycleTireModel.LongitudinalWeight` (G<sub>xα</sub>, ec. 23–24) y `LateralWeight` (G<sub>yκ</sub>, ec. 25–26), y `LongitudinalForceCombined` / `LateralForceCombined`.
+- Momento autoalineante en deslizamiento combinado, `MotorcycleTireModel.AligningMomentCombined` (ec. 27–31), sin el término s·F<sub>x</sub>. `AligningMomentPureSlip` es el caso κ = 0.
+- `MotorcycleTireModel.LongitudinalSlipStiffness` (K<sub>xκ</sub>, ec. 5) público.
+- `MotorcycleTireCoefficients`: `RBx1`, `RBx2`, `CxAlpha`, `RBy1`, `RBy2`, `RBy3`, `CyKappa`, con los valores de Sharp et al. en los tres presets (§4.6).
+- `MotorcycleTireAsset` avisa si faltan los coeficientes de deslizamiento combinado.
+- Tests `MotorcycleCombinedSlipTests` (13), con datos de Pacejka (2006), Fig. 11.31, y de Sharp et al. (2004), Fig. 15.
+- Documentación del deslizamiento combinado y su validación en `MotorcycleTireModel.md`, con la figura `validacion_combinado.png`.
+
+### Cambiado
+- `MotorcycleTireModel.EvaluateTire` usa el deslizamiento combinado y deja de recortar las fuerzas con la elipse de fricción. Con κ = 0 o α = 0 los resultados no cambian.
+- `TireOutput.IsSaturated`, en el modelo de moto, indica que F<sub>x0</sub>(κ) o F<sub>y0</sub>(α, γ) han pasado su pico. `MagicFormula` mantiene la elipse.
+
+### Notas
+- **Migración:** los `MotorcycleTireAsset` creados antes de esta versión no tienen los coeficientes nuevos (las funciones de pérdida valen 1: sin pérdida ni elipse). Vuelve a cargar su preset desde el menú contextual del asset.
+- Al frenar fuerte con deriva, M<sub>z</sub> no reproduce las medidas de Pacejka (Fig. 11.32), que necesitan el término s·F<sub>x</sub>; sus coeficientes no se conocen para neumáticos de moto.
+
 ## [0.7.0] - 2026-12-09
 
 ### Añadido

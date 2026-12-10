@@ -1,7 +1,7 @@
 {
   "name": "com.parozu.pacejkaphysics",
   "displayName": "Pacejka Physics",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "unity": "6000.3",
   "unityRelease": "28f1",
   "description": "Modular Pacejka Magic Formula tire physics package for Unity 6.",

@@ -4,13 +4,14 @@ namespace Parozu.PacejkaPhysics
 {
     /// <summary>
     /// Coeficientes de la Fórmula Mágica para neumáticos de moto en deslizamiento puro: fuerzas, momento
-    /// autoalineante, resistencia a la rodadura y relajación lateral.
+    /// autoalineante, resistencia a la rodadura, deslizamiento combinado y relajación lateral.
     /// </summary>
     /// <remarks>
     /// <para>
     /// Fuerzas y momento autoalineante: Sharp, Evangelou y Limebeer (2004), §4.1–4.3, ec. (1)–(22), versión simétrica
     /// (sin desplazamientos S_H ni S_V) de Pacejka (2006), §11.6.1, ec. 11.E9–11.E49.
     /// Resistencia a la rodadura: forma de Pacejka (2006), ec. 9.231.
+    /// Deslizamiento combinado: Sharp et al. (2004), §4.4, ec. (23)–(31).
     /// Relajación lateral: Sharp et al. (2004), §4.8, con el modelo de un punto de contacto de Pacejka (2006), §7.2.
     /// Los nombres siguen la notación del artículo (p<sub>Dx1</sub> → <c>PDx1</c>, q<sub>Bz1</sub> → <c>QBz1</c>…).
     /// </para>
@@ -187,6 +188,29 @@ namespace Parozu.PacejkaPhysics
 
         /// <summary>Velocidad de referencia V<sub>0</sub> de la resistencia a la rodadura (m/s). Debe ser &gt; 0.</summary>
         public float ReferenceSpeedMps;
+
+        // ── Deslizamiento combinado, Sharp et al. (2004) §4.4 y §4.6 ─────────────────
+
+        /// <summary>r<sub>Bx1</sub>: rigidez de la pérdida de F<sub>x</sub> con la deriva, ec. (24).</summary>
+        public float RBx1;
+
+        /// <summary>r<sub>Bx2</sub>: variación de esa rigidez con κ, ec. (24).</summary>
+        public float RBx2;
+
+        /// <summary>C<sub>xα</sub>: factor de forma de la pérdida de F<sub>x</sub> con la deriva, ec. (23).</summary>
+        public float CxAlpha;
+
+        /// <summary>r<sub>By1</sub>: rigidez de la pérdida de F<sub>y</sub> con κ, ec. (26).</summary>
+        public float RBy1;
+
+        /// <summary>r<sub>By2</sub>: variación de esa rigidez con la deriva, ec. (26).</summary>
+        public float RBy2;
+
+        /// <summary>r<sub>By3</sub>: deriva (rad) en la que esa rigidez es máxima, ec. (26).</summary>
+        public float RBy3;
+
+        /// <summary>C<sub>yκ</sub>: factor de forma de la pérdida de F<sub>y</sub> con κ, ec. (25).</summary>
+        public float CyKappa;
 
         // ── Relajación lateral, Sharp et al. (2004) §4.8 y Pacejka (2006) §7.2 ──────
 

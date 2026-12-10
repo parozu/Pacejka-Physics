@@ -101,11 +101,14 @@ TireOutput output = MagicFormula.EvaluateTire(input, rearTire);
 // output.SlipAngleRad, output.IsSaturated
 ```
 
-## API pública (v0.7.0)
+## API pública (v0.8.0)
 
 | Miembro | Para qué sirve |
 |---|---|
-| `MotorcycleTireModel.EvaluateTire` | Fuerzas y momentos de un neumático de moto (deslizamiento puro con camber grande); con `ref TireRelaxationState`, con relajación lateral |
+| `MotorcycleTireModel.EvaluateTire` | Fuerzas y momentos de un neumático de moto (deslizamiento combinado con camber grande); con `ref TireRelaxationState`, con relajación lateral |
+| `MotorcycleTireModel.LongitudinalForceCombined` / `LateralForceCombined` / `AligningMomentCombined` | F<sub>x</sub>, F<sub>y</sub> y M<sub>z</sub> en deslizamiento combinado (κ y α a la vez) |
+| `MotorcycleTireModel.LongitudinalWeight` / `LateralWeight` | Funciones de pérdida G<sub>xα</sub> y G<sub>yκ</sub> |
+| `MotorcycleTireModel.LongitudinalSlipStiffness` | Rigidez longitudinal K<sub>xκ</sub>(F<sub>z</sub>) |
 | `MotorcycleTireModel.CorneringStiffness` | Rigidez de deriva K<sub>yα</sub>(F<sub>z</sub>, γ) |
 | `TireRelaxationState` | Estado de relajación de una rueda: deflexión lateral de la carcasa y α′ |
 | `MotorcycleTireRelaxation` | Longitud de relajación σ(F<sub>z</sub>, γ, V), rigidez lateral de la carcasa, amortiguamiento de baja velocidad y paso del estado |

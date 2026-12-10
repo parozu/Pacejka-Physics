@@ -4,12 +4,12 @@ namespace Parozu.PacejkaPhysics
 {
     /// <summary>
     /// Fórmula Mágica para neumáticos de moto: fuerzas, momento autoalineante y resistencia a la rodadura en
-    /// deslizamiento puro con camber grande, con relajación lateral opcional. Funciones puras y deterministas.
+    /// deslizamiento puro y combinado con camber grande, con relajación lateral opcional. Funciones puras y deterministas.
     /// </summary>
     /// <remarks>
     /// <para>
-    /// Ecuaciones de Sharp, Evangelou y Limebeer (2004), §4.1–4.3, ec. (1)–(22), equivalentes a
-    /// Pacejka (2006), §11.6.1, ec. 11.E9–11.E49 sin desplazamientos (neumático simétrico).
+    /// Ecuaciones de Sharp, Evangelou y Limebeer (2004), §4.1–4.4, ec. (1)–(31), equivalentes a
+    /// Pacejka (2006), §11.6.1, ec. 11.E9–11.E77 sin desplazamientos (neumático simétrico).
     /// Resistencia a la rodadura con la forma de Pacejka (2006), ec. 9.231.
     /// Validación en <c>Documentation~/MotorcycleTireModel.md</c>.
     /// </para>
@@ -22,8 +22,8 @@ namespace Parozu.PacejkaPhysics
     /// factor de escala λ<sub>μ</sub> sobre los picos D<sub>x</sub> y D<sub>y</sub>, relativo a la superficie de ensayo (1 = asfalto de ensayo).
     /// </para>
     /// <para>
-    /// Deslizamiento combinado provisional: F<sub>x0</sub> y F<sub>y0</sub> se limitan a la elipse
-    /// (F<sub>x</sub>/D<sub>x</sub>)² + (F<sub>y</sub>/D<sub>y</sub>)² ≤ 1. Se sustituirá por las funciones de pérdida del artículo (§4.4) en la v0.8.0.
+    /// Deslizamiento combinado (v0.8.0): F<sub>x</sub> = G<sub>xα</sub>·F<sub>x0</sub> y F<sub>y</sub> = G<sub>yκ</sub>·F<sub>y0</sub>, con las funciones de pérdida
+    /// de Sharp et al. (2004), ec. (23)–(26), y M<sub>z</sub> combinado, ec. (27)–(31). No hay elipse de fricción.
     /// </para>
     /// </remarks>
     public static class MotorcycleTireModel
@@ -41,7 +41,7 @@ namespace Parozu.PacejkaPhysics
         /// Calcula Fx y Fy de un neumático de moto a partir del estado de la rueda.
         /// </summary>
         /// <returns>
-        /// Fuerzas limitadas por la elipse de fricción, con κ y α. Mismas reglas de validación que
+        /// Fuerzas y momentos en deslizamiento combinado, con κ y α. Mismas reglas de validación que
         /// <see cref="MagicFormula.EvaluateTire"/>: radio ≤ 0 → todo a 0; carga ≤ 0 → fuerzas a 0 (κ y α se mantienen);
         /// fricción negativa → 0.
         /// </returns>
@@ -117,14 +117,13 @@ namespace Parozu.PacejkaPhysics
                 return new TireOutput(0f, 0f, kappa, alpha, false);
             }
 
-            float fx = LongitudinalForcePureSlip(kappa, fz, lambdaMu, coefficients);
-            float fy = LateralForcePureSlip(alpha, input.CamberAngleRad, fz, lambdaMu, coefficients);
+            // Deslizamiento combinado, Sharp et al. (2004), ec. (23)–(31): cada fuerza pura se multiplica por su función de pérdida.
+            float gamma = input.CamberAngleRad;
+            float fx = LongitudinalForceCombined(kappa, alpha, fz, lambdaMu, coefficients);
+            float fy = LateralForceCombined(kappa, alpha, gamma, fz, lambdaMu, coefficients);
+            bool saturated = IsPastPeak(kappa, alpha, gamma, fz, lambdaMu, coefficients);
 
-            float maxFx = LongitudinalPeak(fz, lambdaMu, coefficients);
-            float maxFy = LateralPeak(fz, input.CamberAngleRad, lambdaMu, coefficients);
-            MagicFormula.ClampToFrictionEllipse(ref fx, ref fy, maxFx, maxFy, out bool saturated);
-
-            float mz = AligningMomentPureSlip(alpha, input.CamberAngleRad, fz, lambdaMu, coefficients);
+            float mz = AligningMomentCombined(kappa, alpha, gamma, fz, lambdaMu, coefficients);
             float my = RollingResistanceMoment(fz, input.ForwardSpeedMps, input.WheelAngularVelocityRadPerSec * input.EffectiveRadiusM,
                 input.EffectiveRadiusM, coefficients);
 
@@ -145,15 +144,7 @@ namespace Parozu.PacejkaPhysics
                 return 0f;
             }
 
-            float fz = normalLoadN;
-            float dfz = NormalizedLoadIncrement(fz, c);
-
-            float dx = LongitudinalPeak(fz, frictionScale, c);
-            float ex = MathF.Min(LongitudinalCurvature(longitudinalSlip, fz, c), 1f);
-            float kx = fz * (c.PKx1 + c.PKx2 * dfz) * MathF.Exp(c.PKx3 * dfz);
-            float bx = kx / MathF.Max(Epsilon, c.Cx * dx);
-
-            return dx * MathF.Sin(c.Cx * MathF.Atan(Shape(bx * longitudinalSlip, ex)));
+            return LongitudinalPeak(normalLoadN, frictionScale, c) * MathF.Sin(LongitudinalArgument(longitudinalSlip, normalLoadN, frictionScale, c));
         }
 
         /// <summary>
@@ -171,24 +162,8 @@ namespace Parozu.PacejkaPhysics
                 return 0f;
             }
 
-            float fz = normalLoadN;
-            float g = camberAngleRad;
-            float dfz = NormalizedLoadIncrement(fz, c);
-
-            float dy = LateralPeak(fz, g, frictionScale, c);
-            float ey = MathF.Min(LateralCurvature(slipAngleRad, g, c), 1f);
-
-            float kya = CorneringStiffness(fz, g, c);
-            float by = kya / MathF.Max(Epsilon, c.Cy * dy);
-
-            float kyg = (c.PKy6 + c.PKy7 * dfz) * fz;
-            float bg = kyg / MathF.Max(Epsilon, c.CGamma * dy);
-            float eg = MathF.Min(c.EGamma, 1f);
-
-            float slipPart = c.Cy * MathF.Atan(Shape(by * slipAngleRad, ey));
-            float camberPart = c.CGamma * MathF.Atan(Shape(bg * g, eg));
-
-            return dy * MathF.Sin(slipPart + camberPart);
+            return LateralPeak(normalLoadN, camberAngleRad, frictionScale, c)
+                * MathF.Sin(LateralArgument(slipAngleRad, camberAngleRad, normalLoadN, frictionScale, c));
         }
 
         /// <summary>
@@ -205,6 +180,95 @@ namespace Parozu.PacejkaPhysics
         /// <param name="frictionScale">λ<sub>μ</sub>. Si es ≤ 0 devuelve 0.</param>
         /// <param name="c">Coeficientes del neumático.</param>
         public static float AligningMomentPureSlip(float slipAngleRad, float camberAngleRad, float normalLoadN, float frictionScale, in MotorcycleTireCoefficients c)
+            => AligningMomentCombined(0f, slipAngleRad, camberAngleRad, normalLoadN, frictionScale, c);
+
+        /// <summary>
+        /// Rigidez longitudinal K<sub>xκ</sub> = F<sub>z</sub>·(p<sub>Kx1</sub> + p<sub>Kx2</sub>·df<sub>z</sub>)·exp(p<sub>Kx3</sub>·df<sub>z</sub>) (N), ec. (5).
+        /// </summary>
+        /// <param name="normalLoadN">F<sub>z</sub> (N). Si es ≤ 0 devuelve 0.</param>
+        /// <param name="c">Coeficientes del neumático.</param>
+        public static float LongitudinalSlipStiffness(float normalLoadN, in MotorcycleTireCoefficients c)
+        {
+            if (normalLoadN <= 0f)
+            {
+                return 0f;
+            }
+
+            float dfz = NormalizedLoadIncrement(normalLoadN, c);
+            return normalLoadN * (c.PKx1 + c.PKx2 * dfz) * MathF.Exp(c.PKx3 * dfz);
+        }
+
+        /// <summary>
+        /// Función de pérdida de F<sub>x</sub> por la deriva, G<sub>xα</sub> = cos[C<sub>xα</sub>·atan(B<sub>xα</sub>·α)] con
+        /// B<sub>xα</sub> = r<sub>Bx1</sub>·cos[atan(r<sub>Bx2</sub>·κ)]. Ec. (23)–(24); Pacejka (2006), 4.E50–4.E57.
+        /// </summary>
+        /// <remarks>
+        /// Se limita a ≥ 0 para que la deriva nunca invierta F<sub>x</sub>: con los coeficientes de Sharp ocurriría por encima de ≈ 23°.
+        /// Con r<sub>Bx1</sub> = 0 vale 1 (sin pérdida).
+        /// </remarks>
+        /// <param name="longitudinalSlip">κ.</param>
+        /// <param name="slipAngleRad">α (rad).</param>
+        /// <param name="c">Coeficientes del neumático.</param>
+        public static float LongitudinalWeight(float longitudinalSlip, float slipAngleRad, in MotorcycleTireCoefficients c)
+        {
+            float b = c.RBx1 * MathF.Cos(MathF.Atan(c.RBx2 * longitudinalSlip));
+            return MathF.Max(0f, MathF.Cos(c.CxAlpha * MathF.Atan(b * slipAngleRad)));
+        }
+
+        /// <summary>
+        /// Función de pérdida de F<sub>y</sub> por el deslizamiento longitudinal, G<sub>yκ</sub> = cos[C<sub>yκ</sub>·atan(B<sub>yκ</sub>·κ)] con
+        /// B<sub>yκ</sub> = r<sub>By1</sub>·cos[atan{r<sub>By2</sub>·(α − r<sub>By3</sub>)}]. Ec. (25)–(26); Pacejka (2006), 4.E58–4.E67.
+        /// </summary>
+        /// <remarks>Se limita a ≥ 0. Con r<sub>By1</sub> = 0 vale 1 (sin pérdida).</remarks>
+        /// <param name="longitudinalSlip">κ.</param>
+        /// <param name="slipAngleRad">α (rad).</param>
+        /// <param name="c">Coeficientes del neumático.</param>
+        public static float LateralWeight(float longitudinalSlip, float slipAngleRad, in MotorcycleTireCoefficients c)
+        {
+            float b = c.RBy1 * MathF.Cos(MathF.Atan(c.RBy2 * (slipAngleRad - c.RBy3)));
+            return MathF.Max(0f, MathF.Cos(c.CyKappa * MathF.Atan(b * longitudinalSlip)));
+        }
+
+        /// <summary>Fuerza longitudinal en deslizamiento combinado, F<sub>x</sub> = G<sub>xα</sub>·F<sub>x0</sub> (N). Ec. (23).</summary>
+        /// <param name="longitudinalSlip">κ.</param>
+        /// <param name="slipAngleRad">α (rad).</param>
+        /// <param name="normalLoadN">F<sub>z</sub> (N). Si es ≤ 0 devuelve 0.</param>
+        /// <param name="frictionScale">λ<sub>μ</sub>. Si es ≤ 0 devuelve 0.</param>
+        /// <param name="c">Coeficientes del neumático.</param>
+        public static float LongitudinalForceCombined(float longitudinalSlip, float slipAngleRad, float normalLoadN, float frictionScale, in MotorcycleTireCoefficients c)
+            => LongitudinalWeight(longitudinalSlip, slipAngleRad, c) * LongitudinalForcePureSlip(longitudinalSlip, normalLoadN, frictionScale, c);
+
+        /// <summary>Fuerza lateral en deslizamiento combinado, F<sub>y</sub> = G<sub>yκ</sub>·F<sub>y0</sub> (N). Ec. (25).</summary>
+        /// <param name="longitudinalSlip">κ.</param>
+        /// <param name="slipAngleRad">α (rad).</param>
+        /// <param name="camberAngleRad">γ (rad), positivo inclinado a la derecha.</param>
+        /// <param name="normalLoadN">F<sub>z</sub> (N). Si es ≤ 0 devuelve 0.</param>
+        /// <param name="frictionScale">λ<sub>μ</sub>. Si es ≤ 0 devuelve 0.</param>
+        /// <param name="c">Coeficientes del neumático.</param>
+        public static float LateralForceCombined(float longitudinalSlip, float slipAngleRad, float camberAngleRad, float normalLoadN, float frictionScale, in MotorcycleTireCoefficients c)
+            => LateralWeight(longitudinalSlip, slipAngleRad, c) * LateralForcePureSlip(slipAngleRad, camberAngleRad, normalLoadN, frictionScale, c);
+
+        /// <summary>
+        /// Momento autoalineante en deslizamiento combinado, M<sub>z</sub> (N·m). Ec. (27)–(31); Pacejka (2006), 11.E71–11.E77 sin el término s·F<sub>x</sub>.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// M<sub>z</sub> = −t(α<sub>t,eq</sub>)·F<sub>y,γ=0</sub> + M<sub>zr</sub>(α<sub>r,eq</sub>), con F<sub>y,γ=0</sub> = G<sub>yκ</sub>·F<sub>y0,γ=0</sub> y las derivas
+        /// equivalentes α<sub>t,eq</sub> = √(α² + (K<sub>xκ</sub>κ/K<sub>yα,γ=0</sub>)²)·sgn α y
+        /// α<sub>r,eq</sub> = √((α + S<sub>Hr</sub>)² + (K<sub>xκ</sub>κ/K<sub>yα,γ=0</sub>)²)·sgn(α + S<sub>Hr</sub>). Con κ = 0 es M<sub>z0</sub>.
+        /// </para>
+        /// <para>
+        /// Como Sharp et al. (2004), se omite s·F<sub>x</sub>: los momentos se toman en el punto de contacto real. Al frenar fuerte, las
+        /// medidas del 160/70 (Pacejka, 2006, Fig. 11.32) muestran un M<sub>z</sub> que el modelo no reproduce; ver la documentación.
+        /// </para>
+        /// </remarks>
+        /// <param name="longitudinalSlip">κ.</param>
+        /// <param name="slipAngleRad">α (rad).</param>
+        /// <param name="camberAngleRad">γ (rad), positivo inclinado a la derecha.</param>
+        /// <param name="normalLoadN">F<sub>z</sub> (N). Si es ≤ 0 devuelve 0.</param>
+        /// <param name="frictionScale">λ<sub>μ</sub>. Si es ≤ 0 devuelve 0.</param>
+        /// <param name="c">Coeficientes del neumático.</param>
+        public static float AligningMomentCombined(float longitudinalSlip, float slipAngleRad, float camberAngleRad, float normalLoadN, float frictionScale, in MotorcycleTireCoefficients c)
         {
             if (normalLoadN <= 0f || frictionScale <= 0f)
             {
@@ -219,20 +283,26 @@ namespace Parozu.PacejkaPhysics
             float r0 = c.AligningMomentReferenceRadiusM;
             float cosAlpha = 1f / MathF.Sqrt(1f + a * a);
 
-            // Rastro neumático, ec. (15), (18)–(20).
+            // Deslizamiento longitudinal expresado como deriva equivalente, ec. (30)–(31).
+            float slipRatio = LongitudinalSlipStiffness(fz, c) * longitudinalSlip / MathF.Max(Epsilon, CorneringStiffness(fz, 0f, c));
+            float slipRatio2 = slipRatio * slipRatio;
+            float alphaT = MathF.Sqrt(a * a + slipRatio2) * MathF.Sign(a);
+
+            // Rastro neumático, ec. (15), (18)–(20), (27).
             float bt = TrailStiffness(fz, g, c) / frictionScale;
             float ct = c.QCz1;
             float dt = fz * (r0 / fz0) * (c.QDz1 + c.QDz2 * dfz) * (1f + c.QDz3 * MathF.Abs(g) + c.QDz4 * g * g);
             float et = MathF.Min(TrailCurvature(a, fz, g, bt, c), 1f);
-            float trail = dt * MathF.Cos(ct * MathF.Atan(Shape(bt * a, et))) * cosAlpha;
-            float fyNoCamber = LateralForcePureSlip(a, 0f, fz, frictionScale, c);
+            float trail = dt * MathF.Cos(ct * MathF.Atan(Shape(bt * alphaT, et))) * cosAlpha;
+            float fyNoCamber = LateralForceCombined(longitudinalSlip, a, 0f, fz, frictionScale, c);
 
-            // Momento residual, ec. (16), (17), (21), (22).
+            // Momento residual, ec. (16), (17), (21), (22), (29), (31).
             LateralShape(g, fz, frictionScale, c, out float by, out float cy);
             float br = c.QBz9 / frictionScale + c.QBz10 * by * cy;
             float shr = (c.QHz3 + c.QHz4 * dfz) * g;
+            float alphaR = MathF.Sqrt((a + shr) * (a + shr) + slipRatio2) * MathF.Sign(a + shr);
             float dr = fz * r0 * ((c.QDz8 + c.QDz9 * dfz) * g + (c.QDz10 + c.QDz11 * dfz) * g * MathF.Abs(g)) * cosAlpha * frictionScale;
-            float residual = dr * MathF.Cos(MathF.Atan(br * (a + shr)));
+            float residual = dr * MathF.Cos(MathF.Atan(br * alphaR));
 
             return -trail * fyNoCamber + residual;
         }
@@ -338,6 +408,51 @@ namespace Parozu.PacejkaPhysics
         {
             float fz0 = MathF.Max(Epsilon, c.NominalLoadN);
             return (normalLoadN - fz0) / fz0;
+        }
+
+        /// <summary>Argumento del seno de F<sub>x0</sub>: C<sub>x</sub>·atan(B<sub>x</sub>κ − E<sub>x</sub>(B<sub>x</sub>κ − atan B<sub>x</sub>κ)).</summary>
+        static float LongitudinalArgument(float longitudinalSlip, float normalLoadN, float frictionScale, in MotorcycleTireCoefficients c)
+        {
+            float dx = LongitudinalPeak(normalLoadN, frictionScale, c);
+            float ex = MathF.Min(LongitudinalCurvature(longitudinalSlip, normalLoadN, c), 1f);
+            float bx = LongitudinalSlipStiffness(normalLoadN, c) / MathF.Max(Epsilon, c.Cx * dx);
+            return c.Cx * MathF.Atan(Shape(bx * longitudinalSlip, ex));
+        }
+
+        /// <summary>Argumento del seno de F<sub>y0</sub>: parte de deriva más parte de camber, ec. (7).</summary>
+        static float LateralArgument(float slipAngleRad, float camberAngleRad, float normalLoadN, float frictionScale, in MotorcycleTireCoefficients c)
+        {
+            float g = camberAngleRad;
+            float dfz = NormalizedLoadIncrement(normalLoadN, c);
+            float dy = LateralPeak(normalLoadN, g, frictionScale, c);
+            float ey = MathF.Min(LateralCurvature(slipAngleRad, g, c), 1f);
+            float by = CorneringStiffness(normalLoadN, g, c) / MathF.Max(Epsilon, c.Cy * dy);
+
+            float kyg = (c.PKy6 + c.PKy7 * dfz) * normalLoadN;
+            float bg = kyg / MathF.Max(Epsilon, c.CGamma * dy);
+            float eg = MathF.Min(c.EGamma, 1f);
+
+            return c.Cy * MathF.Atan(Shape(by * slipAngleRad, ey)) + c.CGamma * MathF.Atan(Shape(bg * g, eg));
+        }
+
+        /// <summary>
+        /// <c>true</c> si alguna de las dos curvas puras ha pasado su pico: |argumento del seno| &gt; π/2. Es el límite de adherencia
+        /// en esa dirección; más allá, aumentar el deslizamiento reduce la fuerza.
+        /// </summary>
+        /// <remarks>
+        /// Con C<sub>y</sub> &lt; 1, como en los tres neumáticos de Sharp et al. (2004), F<sub>y0</sub>(α) sin camber no tiene pico y nunca
+        /// se marca como saturada; con camber sí (a 50° de inclinación, el trasero pasa el pico con unos 6° de deriva).
+        /// </remarks>
+        internal static bool IsPastPeak(float longitudinalSlip, float slipAngleRad, float camberAngleRad, float normalLoadN, float frictionScale, in MotorcycleTireCoefficients c)
+        {
+            if (normalLoadN <= 0f || frictionScale <= 0f)
+            {
+                return false;
+            }
+
+            const float halfPi = 0.5f * MathF.PI;
+            return MathF.Abs(LongitudinalArgument(longitudinalSlip, normalLoadN, frictionScale, c)) > halfPi
+                || MathF.Abs(LateralArgument(slipAngleRad, camberAngleRad, normalLoadN, frictionScale, c)) > halfPi;
         }
 
         /// <summary>Argumento de la Fórmula Mágica: B·x − E·(B·x − atan(B·x)).</summary>

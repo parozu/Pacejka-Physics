@@ -16,6 +16,10 @@ namespace Parozu.PacejkaPhysics
     /// (+17 % a 300 km/h, +54 % a 360 km/h).
     /// </para>
     /// <para>
+    /// Deslizamiento combinado: Sharp et al. (2004), §4.4, ajustado al 160/70 a 3 kN con los datos de Pacejka (2002). Según su §4.6,
+    /// los mismos coeficientes se aplican al 120/70 y al 180/55.
+    /// </para>
+    /// <para>
     /// Relajación lateral: ajuste cuadrático en velocidad de Sharp et al. (2004), §4.8, para los mismos 120/70 y 180/55:
     /// σ = K<sub>yα</sub>·(a<sub>0</sub> + a<sub>1</sub>·V + a<sub>2</sub>·V²). Amortiguamiento de baja velocidad
     /// k<sub>V,low0</sub> = τ·C<sub>Fy0</sub> con la constante de tiempo de la carcasa τ = k<sub>V,low0</sub>/C<sub>Fx</sub> = 770/300 000 =
@@ -73,6 +77,7 @@ namespace Parozu.PacejkaPhysics
             QDz1 = 0.19796f, QDz2 = 0.06563f, QDz3 = 0.2199f, QDz4 = 0.21866f, QDz8 = 0.3682f, QDz9 = 0.1218f, QDz10 = 0.25439f, QDz11 = -0.17873f,
             QEz1 = -0.91586f, QEz2 = 0.11625f, QEz5 = 1.4387f, QHz3 = -0.003789f, QHz4 = -0.01557f,
             QSy1 = 0.01708f, QSy3 = 0.00500f, QSy4 = 2.268e-4f, ReferenceSpeedMps = 16.7f,
+            RBx1 = 13.476f, RBx2 = 11.354f, CxAlpha = 1.1231f, RBy1 = 7.7856f, RBy2 = 8.1697f, RBy3 = -0.05914f, CyKappa = 1.0533f,
             CarcassCompliance0 = 8.633e-6f, CarcassCompliance1 = 3.725e-8f, CarcassCompliance2 = 8.389e-10f,
             LowSpeedDampingNsPerM = 297f
         };
@@ -97,6 +102,7 @@ namespace Parozu.PacejkaPhysics
             QDz1 = 0.26331f, QDz2 = 0.030987f, QDz3 = -0.62013f, QDz4 = 0.98524f, QDz8 = 0.50453f, QDz9 = 0.36312f, QDz10 = -0.19168f, QDz11 = -0.40709f,
             QEz1 = -0.19924f, QEz2 = -0.017638f, QEz5 = 3.6511f, QHz3 = -0.028448f, QHz4 = -0.009862f,
             QSy1 = 0.01769f, QSy3 = 0.00536f, QSy4 = 2.430e-4f, ReferenceSpeedMps = 16.7f,
+            RBx1 = 13.476f, RBx2 = 11.354f, CxAlpha = 1.1231f, RBy1 = 7.7856f, RBy2 = 8.1697f, RBy3 = -0.05914f, CyKappa = 1.0533f,
             CarcassCompliance0 = 9.694e-6f, CarcassCompliance1 = -1.333e-8f, CarcassCompliance2 = 1.898e-9f,
             LowSpeedDampingNsPerM = 265f
         };
@@ -127,6 +133,7 @@ namespace Parozu.PacejkaPhysics
             QDz1 = 0.20059f, QDz2 = 0.05282f, QDz3 = -0.21116f, QDz4 = -0.15941f, QDz8 = 0.30941f, QDz9 = 0f, QDz10 = 0.10037f, QDz11 = 0f,
             QEz1 = -3.9247f, QEz2 = 10.809f, QEz5 = 0.9836f, QHz3 = -0.04908f, QHz4 = 0f,
             QSy1 = 0f, QSy3 = 0f, QSy4 = 0f, ReferenceSpeedMps = 16.7f,
+            RBx1 = 13.476f, RBx2 = 11.354f, CxAlpha = 1.1231f, RBy1 = 7.7856f, RBy2 = 8.1697f, RBy3 = -0.05914f, CyKappa = 1.0533f,
             CarcassCompliance0 = 0f, CarcassCompliance1 = 0f, CarcassCompliance2 = 0f,
             LowSpeedDampingNsPerM = 0f
         };

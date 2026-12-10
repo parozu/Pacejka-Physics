@@ -6,6 +6,7 @@
 - **Formulación de referencia:** Pacejka, H. B. (2006). *Tyre and Vehicle Dynamics* (2.ª ed.). §11.6.1, ec. 11.E9–11.E32.
 - **Datos de validación:** Pacejka (2006), Fig. 11.31 y 11.32 (págs. 584–585): neumático 160/70 ZR17 medido en el Delft Tyre Test Trailer. Sharp et al. (2004), Figs. 9–11.
 - **Resistencia a la rodadura:** forma de Pacejka (2006), ec. 9.231, ajustada a la fórmula de Cooper que recoge Cossalter, V. (2006). *Motorcycle Dynamics* (2.ª ed.), §2.3.
+- **Deslizamiento combinado:** Sharp et al. (2004), §4.4 y §4.6, ec. (23)–(31); Pacejka (2006), 11.E50–11.E77. Datos de validación: Pacejka (2006), Fig. 11.31–11.32, y Sharp et al. (2004), Fig. 15.
 - **Relajación lateral:** longitudes de Sharp et al. (2004), §4.8, con el modelo de un punto de contacto de Pacejka (2006), §7.2.1–7.2.2, y su tratamiento de baja velocidad (ec. 7.25, 7.26, §8.6 y tabla 8.4). Rangos de comprobación: Cossalter (2006), §2.5.7 y §2.8.
 
 El artículo usa la formulación de Pacejka §11.6.1 **sin desplazamientos** (S<sub>Hx</sub>, S<sub>Vx</sub>, S<sub>Hy</sub> = 0) para representar un neumático simétrico izquierda/derecha.
@@ -36,7 +37,7 @@ df<sub>z</sub> = (F<sub>z</sub> − F<sub>z0</sub>) / F<sub>z0</sub>
 
 **λ<sub>μ</sub>** (`TireInput.SurfaceFriction`) escala los picos respecto a la superficie de ensayo (1 = referencia). Las rigideces K no cambian, así que B se ajusta para conservarlas.
 
-**Deslizamiento combinado (provisional hasta la v0.8.0):** F<sub>x0</sub> y F<sub>y0</sub> se limitan a la elipse (F<sub>x</sub>/D<sub>x</sub>)² + (F<sub>y</sub>/D<sub>y</sub>)² ≤ 1.
+**Deslizamiento combinado:** desde la v0.8.0, con las funciones de pérdida de Sharp et al. (2004); ver la sección propia más abajo. Hasta entonces se usaba una elipse de fricción provisional.
 
 ## Juegos de coeficientes (`MotorcycleTirePresets`)
 
@@ -218,4 +219,50 @@ Limitaciones:
 - Por encima de 250 km/h el ajuste cuadrático de Sharp extrapola: a 360 km/h da σ = 0,38 m delante y 0,59 m detrás.
 - σ es la longitud lineal. El modelo totalmente no lineal (§7.2.3), en que σ baja con el deslizamiento, y la parte sin retraso de M<sub>z</sub> (§7.2.4) quedan fuera.
 - El estado debe avanzar una vez por rueda y paso de física: llamar dos veces a `EvaluateTire` con el mismo estado lo avanza dos veces.
+
+## Deslizamiento combinado (v0.8.0)
+
+Al frenar o acelerar con deriva, cada fuerza pierde parte de su valor puro. Sharp et al. (2004, §4.4) usan las funciones de pérdida de la Fórmula Mágica, sin desplazamientos (neumático simétrico, r<sub>Bx3</sub> = 0):
+
+- F<sub>x</sub> = G<sub>xα</sub>·F<sub>x0</sub>, G<sub>xα</sub> = cos[C<sub>xα</sub> atan(B<sub>xα</sub> α)], B<sub>xα</sub> = r<sub>Bx1</sub> cos[atan(r<sub>Bx2</sub> κ)] (ec. 23–24)
+- F<sub>y</sub> = G<sub>yκ</sub>·F<sub>y0</sub>, G<sub>yκ</sub> = cos[C<sub>yκ</sub> atan(B<sub>yκ</sub> κ)], B<sub>yκ</sub> = r<sub>By1</sub> cos[atan{r<sub>By2</sub>(α − r<sub>By3</sub>)}] (ec. 25–26)
+- M<sub>z</sub> = −t(α<sub>t,eq</sub>)·G<sub>yκ</sub>F<sub>y0,γ=0</sub> + M<sub>zr</sub>(α<sub>r,eq</sub>), con α<sub>t,eq</sub> = √(α² + (K<sub>xκ</sub>κ/K<sub>yα,γ=0</sub>)²)·sgn α y α<sub>r,eq</sub> = √((α + S<sub>Hr</sub>)² + (K<sub>xκ</sub>κ/K<sub>yα,γ=0</sub>)²)·sgn(α + S<sub>Hr</sub>) (ec. 27–31)
+
+| Coeficiente | Valor | | Coeficiente | Valor |
+|---|---|---|---|---|
+| r<sub>Bx1</sub> | 13,476 | | r<sub>By1</sub> | 7,7856 |
+| r<sub>Bx2</sub> | 11,354 | | r<sub>By2</sub> | 8,1697 |
+| C<sub>xα</sub> | 1,1231 | | r<sub>By3</sub> | −0,05914 rad |
+| | | | C<sub>yκ</sub> | 1,0533 |
+
+Sharp et al. los ajustaron al 160/70 a 3 kN y γ = 0 con las medidas de Pacejka (2002), y según su §4.6 valen también para el 120/70 y el 180/55: los tres presets los llevan. M<sub>z</sub> no necesita coeficientes nuevos.
+
+Decisiones:
+
+- **Sin elipse de fricción.** Las funciones de pérdida sustituyen a la elipse provisional.
+- **Funciones de pérdida limitadas a ≥ 0.** Con los coeficientes de Sharp, G<sub>xα</sub> se haría negativa por encima de ≈ 23° de deriva y F<sub>x</sub> cambiaría de signo; Sharp et al. dan ese límite como restricción.
+- **M<sub>z</sub> sin el término s·F<sub>x</sub>** de Pacejka (11.E71), como Sharp et al.: los momentos se toman en el punto de contacto real. Nadie da los coeficientes s<sub>sz</sub> para neumáticos de moto.
+- **Con relajación**, las funciones de pérdida y M<sub>z</sub> usan la deriva transitoria α′; κ no tiene retraso.
+- **`TireOutput.IsSaturated`** pasa a significar que F<sub>x0</sub>(κ) o F<sub>y0</sub>(α, γ) han pasado su pico. Con C<sub>y</sub> &lt; 1 (los tres neumáticos) la curva lateral sin camber no tiene pico; con camber sí.
+
+### Validación
+
+![Validación del deslizamiento combinado](validacion_combinado.png)
+
+Curvas generadas con el C# del paquete y el preset `Reference160_70`. Las de Pacejka se digitalizaron de las figuras vectoriales.
+
+| Comprobación | Referencia | Resultado |
+|---|---|---|
+| F<sub>x</sub>(κ), α = −8, −5, −2, 0 y 2° | Ajuste MF de Pacejka, Fig. 11.31 | RMS 0,04–0,15 kN (picos de 2,6–3,4 kN) |
+| F<sub>y</sub>(κ), mismas derivas | Ajuste MF de Pacejka, Fig. 11.31 | RMS 0,07–0,13 kN |
+| F<sub>x</sub> y F<sub>y</sub> frente al ensayo | Medidas, Fig. 11.31 | RMS 0,05–0,25 kN, similar al propio ajuste de Pacejka (0,03–0,16 kN) |
+| Signo de r<sub>By3</sub> | Medidas de F<sub>y</sub>(κ) | 0,09 kN RMS con el signo de Sharp; 0,26 kN con el contrario |
+| M<sub>z</sub>(κ) con α = −2, −5 y −8° | Sharp et al., Fig. 15 (picos y mínimos) | 0,06 N·m RMS con E<sub>t</sub> = −0,29 |
+| κ = 0 | Modelo puro | Idéntico (F<sub>y</sub>, M<sub>z</sub>) |
+
+Notas sobre M<sub>z</sub>:
+
+- **E<sub>t</sub> de Sharp a 3 kN.** Con la E<sub>t</sub> de la tabla III del 160/70 (que pasa de 1 a 3 kN, ver la sección de M<sub>z</sub> de la v0.6.0) no se puede reproducir la Fig. 15 de Sharp. Con E<sub>t</sub> = −0,29 constante sale con 0,06 N·m RMS en los seis valores leídos. Eso indica que Sharp no usó la E<sub>t</sub> de su tabla a 3 kN, lo que apoya la hipótesis de errata. El 120/70 y el 180/55 no tienen ese problema.
+- **Frenando fuerte.** Las medidas de Pacejka (Fig. 11.32) se quedan en +15…+30 N·m al frenar con cualquier deriva; el modelo de Sharp, sin s·F<sub>x</sub>, se va a −8…−24 N·m cerca de κ ≈ −0,14 y tiende a 0. Pacejka avisa de que M<sub>z</sub> en frenada es difícil o imposible de modelar con precisión, y su propio ajuste (con s·F<sub>x</sub>) tampoco sigue bien las medidas. Es una limitación conocida del modelo.
+- **Asimetrías.** El modelo es simétrico (S<sub>Hxα</sub> = 0, r<sub>Bx3</sub> = 0): no reproduce que, en las medidas, α = +2° frene algo más que α = 0°.
 

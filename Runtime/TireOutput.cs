@@ -29,8 +29,8 @@ namespace Parozu.PacejkaPhysics
         public readonly float SlipAngleRad;
 
         /// <summary>
-        /// <c>true</c> si la elipse de fricción ha recortado las fuerzas, es decir,
-        /// si el neumático está trabajando en su límite de adherencia.
+        /// <c>true</c> si el neumático trabaja en su límite de adherencia. En <see cref="MagicFormula"/>, si la elipse de fricción
+        /// ha recortado las fuerzas; en <see cref="MotorcycleTireModel"/>, si F<sub>x0</sub>(κ) o F<sub>y0</sub>(α, γ) han pasado su pico.
         /// </summary>
         public readonly bool IsSaturated;
 

@@ -148,10 +148,12 @@ Los coeficientes de los presets se ajustaron por mínimos cuadrados a la fórmul
 | 0 km/h | 0,0177 | 0,0192 |
 | 100 km/h | 0,0285 | 0,0287 |
 | 165 km/h | 0,0462 | 0,0434 (rama baja) / 0,0579 (rama alta) |
-| 300 km/h | 0,195 | 0,167 (rama alta) |
-| 360 km/h | 0,362 | 0,235 (rama alta) |
+| 300 km/h | 0,0462 (constante desde v0.8.1; antes 0,195) | 0,167 (rama alta) |
+| 360 km/h | 0,0462 (constante desde v0.8.1; antes 0,362) | 0,235 (rama alta) |
 
 Por encima de 165 km/h el modelo extrapola. La fórmula de Cooper tiene otra rama para alta velocidad, pero es discontinua en 165 km/h y la forma de Pacejka no puede seguir las dos a la vez: un ajuste a todo el rango 0–360 km/h deja errores del 21 % en ambos tramos. Las dos fórmulas son de neumáticos de calle de los años 90 y dan valores muy altos a velocidades de MotoGP. Conviene revisarlas si aparecen datos de neumáticos de competición.
+
+**Desde la v0.8.1** f<sub>r</sub> se mantiene constante por encima de 165 km/h (`RollingResistanceMaxSpeedMps` = 45,83 m/s, el final del ajuste) en lugar de extrapolar el término V⁴. Con la extrapolación, la MotoGP del TFG (240 kg, 280 CV, C<sub>D</sub>A = 0,312 m²) no pasaba de ≈ 332 km/h en el equilibrio de fuerzas; con f<sub>r</sub> constante llega a ≈ 364 km/h (356 km/h en la simulación completa, con el deslizamiento del neumático), cerca del récord de 368,6 km/h (Mugello, 2026). No hay datos de neumáticos de competición a esas velocidades: es la opción que no inventa comportamiento fuera del rango medido.
 
 El 160/70 no tiene datos de resistencia a la rodadura (q<sub>sy</sub> = 0).
 

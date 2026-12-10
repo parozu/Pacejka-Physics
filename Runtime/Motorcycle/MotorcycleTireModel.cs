@@ -310,12 +310,19 @@ namespace Parozu.PacejkaPhysics
         /// <summary>
         /// Coeficiente de resistencia a la rodadura f<sub>r</sub> = q<sub>sy1</sub> + q<sub>sy3</sub>|V/V<sub>0</sub>| + q<sub>sy4</sub>(V/V<sub>0</sub>)⁴
         /// (adimensional). Pacejka (2006), ec. 9.231. La fuerza de resistencia es f<sub>r</sub>·F<sub>z</sub> (Cossalter, 2006, §2.3).
+        /// Por encima de <see cref="MotorcycleTireCoefficients.RollingResistanceMaxSpeedMps"/> se mantiene constante.
         /// </summary>
         /// <param name="forwardSpeedMps">V<sub>x</sub> (m/s).</param>
         /// <param name="c">Coeficientes del neumático.</param>
         public static float RollingResistanceCoefficient(float forwardSpeedMps, in MotorcycleTireCoefficients c)
         {
-            float v = MathF.Abs(forwardSpeedMps) / MathF.Max(Epsilon, c.ReferenceSpeedMps);
+            float speed = MathF.Abs(forwardSpeedMps);
+            if (c.RollingResistanceMaxSpeedMps > 0f)
+            {
+                speed = MathF.Min(speed, c.RollingResistanceMaxSpeedMps);
+            }
+
+            float v = speed / MathF.Max(Epsilon, c.ReferenceSpeedMps);
             float v2 = v * v;
             return c.QSy1 + c.QSy3 * v + c.QSy4 * v2 * v2;
         }

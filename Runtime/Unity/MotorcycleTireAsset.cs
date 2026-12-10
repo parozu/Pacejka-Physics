@@ -74,6 +74,9 @@ namespace Parozu.PacejkaPhysics.Unity
             if (coefficients.CarcassCompliance0 <= 0f)
                 Debug.LogWarning($"{name}: sin datos de relajación (a0 = 0); con estado de relajación se usa la deriva estacionaria. Si el asset es anterior a la v0.7.0, vuelve a cargar su preset.", this);
 
+            if (coefficients.QSy4 > 0f && coefficients.RollingResistanceMaxSpeedMps <= 0f)
+                Debug.LogWarning($"{name}: la resistencia a la rodadura se extrapola sin límite por encima del ajuste (RollingResistanceMaxSpeedMps = 0). Si el asset es anterior a la v0.8.1, vuelve a cargar su preset.", this);
+
             if (coefficients.ReferenceSpeedMps <= 0f)
                 Debug.LogWarning($"{name}: la velocidad de referencia de la resistencia a la rodadura debe ser mayor que 0.", this);
         }

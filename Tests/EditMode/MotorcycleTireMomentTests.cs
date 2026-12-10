@@ -165,5 +165,22 @@ namespace Parozu.PacejkaPhysics.Tests.EditMode
         }
 
         #endregion
+
+        [Test]
+        public void RollingResistance_IsHeldConstantAboveFitRange()
+        {
+            // v0.8.1: el ajuste a Cooper llega a 165 km/h; por encima f_r no se extrapola.
+            foreach (var c in new[] { MotorcycleTirePresets.Front120_70, MotorcycleTirePresets.Rear180_55 })
+            {
+                float atLimit = MotorcycleTireModel.RollingResistanceCoefficient(165f / 3.6f, c);
+                Assert.That(MotorcycleTireModel.RollingResistanceCoefficient(360f / 3.6f, c), Is.EqualTo(atLimit).Within(1e-6));
+                Assert.That(MotorcycleTireModel.RollingResistanceCoefficient(-300f / 3.6f, c), Is.EqualTo(atLimit).Within(1e-6));
+                Assert.Less(MotorcycleTireModel.RollingResistanceCoefficient(100f / 3.6f, c), atLimit);
+
+                var unlimited = c;
+                unlimited.RollingResistanceMaxSpeedMps = 0f;
+                Assert.Greater(MotorcycleTireModel.RollingResistanceCoefficient(360f / 3.6f, unlimited), 0.3f);
+            }
+        }
     }
 }

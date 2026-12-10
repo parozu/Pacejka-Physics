@@ -12,8 +12,8 @@ namespace Parozu.PacejkaPhysics
     /// Resistencia a la rodadura: coeficientes de la forma de Pacejka (2006, ec. 9.231) ajustados por mínimos cuadrados a la
     /// fórmula de Cooper (Cossalter, 2006, §2.3) entre 0 y 165 km/h, con V<sub>0</sub> = 16,7 m/s y las presiones mínimas de
     /// Michelin en MotoGP (1,80 bar delante y 1,68 bar detrás). Error máximo frente a Cooper: 8 % en ese rango.
-    /// Por encima de 165 km/h es extrapolación y da más resistencia que la rama de alta velocidad de Cooper
-    /// (+17 % a 300 km/h, +54 % a 360 km/h).
+    /// Desde la v0.8.1, por encima de 165 km/h (45,83 m/s, final del ajuste) f<sub>r</sub> se mantiene constante: extrapolar el
+    /// término V⁴ daba 0,36 a 360 km/h, un 54 % más que la rama de alta velocidad de Cooper, y una velocidad máxima de ≈ 332 km/h.
     /// </para>
     /// <para>
     /// Deslizamiento combinado: Sharp et al. (2004), §4.4, ajustado al 160/70 a 3 kN con los datos de Pacejka (2002). Según su §4.6,
@@ -76,7 +76,7 @@ namespace Parozu.PacejkaPhysics
             QCz1 = 1.0917f, QBz1 = 10.486f, QBz2 = -0.001154f, QBz5 = -0.68973f, QBz6 = 1.0411f, QBz9 = 27.445f, QBz10 = -1.0792f,
             QDz1 = 0.19796f, QDz2 = 0.06563f, QDz3 = 0.2199f, QDz4 = 0.21866f, QDz8 = 0.3682f, QDz9 = 0.1218f, QDz10 = 0.25439f, QDz11 = -0.17873f,
             QEz1 = -0.91586f, QEz2 = 0.11625f, QEz5 = 1.4387f, QHz3 = -0.003789f, QHz4 = -0.01557f,
-            QSy1 = 0.01708f, QSy3 = 0.00500f, QSy4 = 2.268e-4f, ReferenceSpeedMps = 16.7f,
+            QSy1 = 0.01708f, QSy3 = 0.00500f, QSy4 = 2.268e-4f, ReferenceSpeedMps = 16.7f, RollingResistanceMaxSpeedMps = 45.83f,
             RBx1 = 13.476f, RBx2 = 11.354f, CxAlpha = 1.1231f, RBy1 = 7.7856f, RBy2 = 8.1697f, RBy3 = -0.05914f, CyKappa = 1.0533f,
             CarcassCompliance0 = 8.633e-6f, CarcassCompliance1 = 3.725e-8f, CarcassCompliance2 = 8.389e-10f,
             LowSpeedDampingNsPerM = 297f
@@ -101,7 +101,7 @@ namespace Parozu.PacejkaPhysics
             QCz1 = 1.3153f, QBz1 = 10.041f, QBz2 = -1.61e-8f, QBz5 = -0.76784f, QBz6 = 0.73422f, QBz9 = 16.39f, QBz10 = -0.35549f,
             QDz1 = 0.26331f, QDz2 = 0.030987f, QDz3 = -0.62013f, QDz4 = 0.98524f, QDz8 = 0.50453f, QDz9 = 0.36312f, QDz10 = -0.19168f, QDz11 = -0.40709f,
             QEz1 = -0.19924f, QEz2 = -0.017638f, QEz5 = 3.6511f, QHz3 = -0.028448f, QHz4 = -0.009862f,
-            QSy1 = 0.01769f, QSy3 = 0.00536f, QSy4 = 2.430e-4f, ReferenceSpeedMps = 16.7f,
+            QSy1 = 0.01769f, QSy3 = 0.00536f, QSy4 = 2.430e-4f, ReferenceSpeedMps = 16.7f, RollingResistanceMaxSpeedMps = 45.83f,
             RBx1 = 13.476f, RBx2 = 11.354f, CxAlpha = 1.1231f, RBy1 = 7.7856f, RBy2 = 8.1697f, RBy3 = -0.05914f, CyKappa = 1.0533f,
             CarcassCompliance0 = 9.694e-6f, CarcassCompliance1 = -1.333e-8f, CarcassCompliance2 = 1.898e-9f,
             LowSpeedDampingNsPerM = 265f

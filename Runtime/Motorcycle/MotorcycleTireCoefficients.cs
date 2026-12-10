@@ -189,6 +189,12 @@ namespace Parozu.PacejkaPhysics
         /// <summary>Velocidad de referencia V<sub>0</sub> de la resistencia a la rodadura (m/s). Debe ser &gt; 0.</summary>
         public float ReferenceSpeedMps;
 
+        /// <summary>
+        /// Velocidad máxima del ajuste de f<sub>r</sub> (m/s). Por encima, f<sub>r</sub> se mantiene en su valor a esta velocidad en lugar de
+        /// extrapolar el término V⁴. Con 0 no hay límite.
+        /// </summary>
+        public float RollingResistanceMaxSpeedMps;
+
         // ── Deslizamiento combinado, Sharp et al. (2004) §4.4 y §4.6 ─────────────────
 
         /// <summary>r<sub>Bx1</sub>: rigidez de la pérdida de F<sub>x</sub> con la deriva, ec. (24).</summary>

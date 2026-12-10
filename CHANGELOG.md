@@ -6,6 +6,18 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ## [Sin publicar]
 
+## [0.8.1] - 2026-12-10
+
+### Corregido
+- La resistencia a la rodadura ya no se extrapola por encima de su rango de ajuste: `MotorcycleTireCoefficients.RollingResistanceMaxSpeedMps` (45,83 m/s = 165 km/h en los presets 120/70 y 180/55) mantiene f<sub>r</sub> constante por encima. La extrapolación del término V⁴ daba f<sub>r</sub> = 0,36 a 360 km/h y limitaba una MotoGP a ≈ 332 km/h.
+
+### Añadido
+- `MotorcycleTireAsset` avisa si la resistencia a la rodadura no tiene límite de velocidad.
+- Test `RollingResistance_IsHeldConstantAboveFitRange`.
+
+### Notas
+- **Migración:** vuelve a cargar el preset de los `MotorcycleTireAsset` creados antes de esta versión; con el campo a 0 se mantiene el comportamiento anterior.
+
 ## [0.8.0] - 2026-12-10
 
 ### Añadido
